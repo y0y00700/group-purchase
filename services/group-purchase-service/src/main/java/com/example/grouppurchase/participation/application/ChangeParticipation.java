@@ -9,6 +9,7 @@ import com.example.grouppurchase.participation.domain.ParticipationConflict;
 import com.example.grouppurchase.participation.domain.Participations;
 import com.example.grouppurchase.purchase.domain.GroupPurchase;
 import com.example.grouppurchase.purchase.domain.GroupPurchases;
+import com.example.grouppurchase.saga.application.SagaStore;
 import java.security.MessageDigest;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,18 +26,21 @@ public class ChangeParticipation {
     private final GroupPurchases purchases;
     private final Participations participations;
     private final ParticipationIdempotency idempotency;
+    private final SagaStore saga;
 
     public ChangeParticipation(GroupPurchases purchases, Participations participations,
-            ParticipationIdempotency idempotency) {
+            ParticipationIdempotency idempotency, SagaStore saga) {
         this.purchases = purchases;
         this.participations = participations;
         this.idempotency = idempotency;
+        this.saga = saga;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Receipt apply(UUID buyerId, UUID purchaseId, int quantity, String keyValue) {
         purchases.limitLockWait();
         var recruitment = purchases.lockPublished(purchaseId).orElseThrow(NOT_FOUND::exception);
+        int remaining = saga.recruitmentRemaining(purchaseId);
         var change = new ParticipationChange(Operation.APPLY, purchaseId, quantity);
         var key = new Key(buyerId, change.operation(), keyValue);
         var previous = claim(key, change);
@@ -47,14 +51,13 @@ public class ChangeParticipation {
         if (purchase.status() != GroupPurchase.Status.RECRUITING || !now.isBefore(purchase.terms().finalDeadline())) {
             throw new ParticipationConflict(RECRUITMENT_CLOSED);
         }
-        int remaining = purchase.initialRecruitmentTarget() - recruitment.recruitedQuantity();
         long buyerQuantity = participations.appliedQuantity(purchaseId, buyerId);
         Participation.checkQuantity(quantity, remaining, purchase.terms().baseQuantity(), buyerQuantity);
 
         UUID id = UUID.randomUUID();
         participations.insert(new Participation(id, purchaseId, buyerId, Participation.Status.APPLIED,
                 quantity, purchase.terms().unitPrice(), now, null));
-        purchases.changeRecruitedQuantity(purchaseId, quantity);
+        saga.applied(purchaseId, id, quantity);
         return complete(key, id);
     }
 
@@ -63,18 +66,14 @@ public class ChangeParticipation {
         purchases.limitLockWait();
         UUID purchaseId = participations.findOwned(buyerId, id).orElseThrow(NOT_FOUND::exception).groupPurchaseId();
         purchases.lockPublished(purchaseId).orElseThrow(NOT_FOUND::exception);
+        saga.lockRound(purchaseId);
         var participation = participations.lockOwned(buyerId, purchaseId, id).orElseThrow(NOT_FOUND::exception);
         var change = new ParticipationChange(Operation.CANCEL, id, null);
         var key = new Key(buyerId, change.operation(), keyValue);
         var previous = claim(key, change);
         if (previous.isPresent()) return replay(buyerId, change, previous.orElseThrow());
 
-        if (participation.status() != Participation.Status.APPLIED) {
-            throw new ParticipationConflict(PARTICIPATION_ALREADY_CANCELLED);
-        }
-        var now = purchases.currentTime();
-        participations.cancel(id, now.isBefore(participation.appliedAt()) ? participation.appliedAt() : now);
-        purchases.changeRecruitedQuantity(purchaseId, -participation.quantity());
+        saga.cancel(purchaseId, id);
         return complete(key, id);
     }
 

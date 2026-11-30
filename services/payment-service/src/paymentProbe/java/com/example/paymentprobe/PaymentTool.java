@@ -17,7 +17,7 @@ public class PaymentTool {
     public static void main(String[] args) throws Exception {
         if(args.length<1)throw new IllegalArgumentException("topic-id|send|receive --bootstrap host:port [--file path] [--payment UUID] [--seconds 3]");
         var opts=new HashMap<String,String>(); for(int i=1;i<args.length;i+=2)opts.put(args[i],args[i+1]);
-        String bootstrap=opts.getOrDefault("--bootstrap","localhost:9092"),topic="gp.payment.commands.v1";
+        String bootstrap=opts.getOrDefault("--bootstrap","localhost:9092"),topic=opts.getOrDefault("--topic","gp.payment.commands.v1");
         if(args[0].equals("topic-id")) {
             try(var admin=Admin.create(Map.of("bootstrap.servers",bootstrap))) {
                 System.out.println("{\"topicId\":\""+admin.describeTopics(List.of(topic)).allTopicNames().get(15,TimeUnit.SECONDS).get(topic).topicId()+"\"}");
@@ -32,7 +32,7 @@ public class PaymentTool {
                 System.out.println("{\"partition\":"+ack.partition()+",\"offset\":"+ack.offset()+"}");
             }
         } else if(args[0].equals("receive")) {
-            topic="gp.payment.results.v1";
+            topic=opts.getOrDefault("--topic","gp.payment.results.v1");
             try(var consumer=new KafkaConsumer<byte[],byte[]>(Map.of("bootstrap.servers",bootstrap,"enable.auto.commit",false,
                     "key.deserializer",ByteArrayDeserializer.class,"value.deserializer",ByteArrayDeserializer.class))) {
                 var partitions=consumer.partitionsFor(topic,Duration.ofSeconds(10)).stream().map(p->new TopicPartition(p.topic(),p.partition())).toList();

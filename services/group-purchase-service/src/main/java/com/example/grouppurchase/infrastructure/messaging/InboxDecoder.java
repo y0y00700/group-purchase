@@ -34,7 +34,7 @@ public final class InboxDecoder {
         return new IncomingMessage(UUID.fromString(n.get("messageId").asString()),decoded.kind().name(),
                 UUID.fromString(context.get("paymentAttemptId").asString()),UUID.fromString(n.get("correlationId").asString()),
                 UUID.fromString(context.get("groupPurchaseId").asString()),UUID.fromString(context.get("participationId").asString()),
-                n.get("sequence").longValue(),payload);
+                context.has("refundId")?UUID.fromString(context.get("refundId").asString()):null,n.get("sequence").longValue(),payload);
     }
     public void handle(IncomingMessage message) { handlers.get(message.type()).handle(message); }
 }

@@ -112,9 +112,14 @@ public class JdbcPayments implements PaymentStore {
             if(operations.isEmpty()) return Optional.empty();
             var op=operations.getFirst(); if(!Boolean.TRUE.equals(op.get("due"))) return Optional.empty();
             String kind=(String)op.get("kind"); boolean approval=kind.equals("APPROVAL");
-            if(approval && Boolean.TRUE.equals(a.get("stop_requested")) && !Boolean.TRUE.equals(op.get("external_started"))) {
-                setResult(candidate.paymentAttemptId(),null,new Outcome("STOPPED_BEFORE_APPROVAL",null,null,null,false,false,"STOP_BEFORE_START"));
-                sql.update("UPDATE app.payment_operations SET state='FINISHED',claim_id=NULL,claim_until=NULL WHERE business_id=? AND kind=?",candidate.businessId(),kind);
+            boolean deadlinePassed=approval && a.get("approval_deadline")!=null
+                    && !sql.queryForObject("SELECT clock_timestamp() < ?",Boolean.class,a.get("approval_deadline"));
+            if(approval && (Boolean.TRUE.equals(a.get("stop_requested")) || deadlinePassed) && !Boolean.TRUE.equals(op.get("external_started"))) {
+                String reason=deadlinePassed?"DEADLINE_BEFORE_START":"STOP_BEFORE_START";
+                if(deadlinePassed)sql.update("INSERT INTO app.payment_deadline_decisions(payment_attempt_id,approval_deadline,reason_code) VALUES (?,?,'DEADLINE_BEFORE_START') ON CONFLICT DO NOTHING",
+                        candidate.paymentAttemptId(),a.get("approval_deadline"));
+                setResult(candidate.paymentAttemptId(),null,new Outcome("STOPPED_BEFORE_APPROVAL",null,null,null,false,false,reason));
+                sql.update("UPDATE app.payment_operations SET state='FINISHED',claim_id=NULL,claim_until=NULL,last_error_code=? WHERE business_id=? AND kind=?",reason,candidate.businessId(),kind);
                 return Optional.empty();
             }
             if(!approval && !"APPROVED".equals(a.get("result"))) {

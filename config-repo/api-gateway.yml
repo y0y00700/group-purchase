@@ -152,6 +152,22 @@ spring:
               predicates:
                 - UuidPath=/api/participations/mine/{id}
                 - Method=GET,HEAD
+            - id: payment-request
+              uri: lb://group-purchase
+              metadata:
+                auth-policy: protected
+                required-role: BUYER
+              predicates:
+                - UuidPath=/api/participations/{id}/payment-attempts
+                - Method=POST
+            - id: payment-attempt-detail
+              uri: lb://group-purchase
+              metadata:
+                auth-policy: protected
+                required-role: BUYER
+              predicates:
+                - UuidPath=/api/payment-attempts/mine/{id}
+                - Method=GET,HEAD
             - id: participation-cancel
               uri: lb://group-purchase
               metadata:

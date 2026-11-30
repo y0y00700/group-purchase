@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Timeout(180)
 class PaymentIntegrationTests {
     static final String TOPIC="gp.payment.commands.v1", RESULT="gp.payment.results.v1";
-    static final Instant DEADLINE=Instant.parse("2026-01-01T00:00:00.000000Z");
+    static final Instant DEADLINE=Instant.parse("2090-01-01T00:00:00.000000Z");
     final String api="testapi_"+UUID.randomUUID().toString().replace("-","");
     final String control="testcontrol_"+UUID.randomUUID().toString().replace("-","");
     final JsonMapper json=JsonMapper.builder().build();
@@ -133,7 +133,7 @@ class PaymentIntegrationTests {
         var context=n.putObject("context"); context.put("groupPurchaseId",c.groupPurchaseId().toString()).put("participationId",c.participationId().toString()).put("paymentAttemptId",c.paymentAttemptId().toString());
         if(c.refundId()!=null)context.put("refundId",c.refundId().toString());
         var p=n.putObject("payload"); if(c.amount()!=null)p.put("amount",c.amount()).put("currency",c.currency());
-        if(c.approvalDeadline()!=null)p.put("approvalDeadline","2026-01-01T00:00:00.000000Z");
+        if(c.approvalDeadline()!=null)p.put("approvalDeadline",new java.time.format.DateTimeFormatterBuilder().appendInstant(6).toFormatter().format(c.approvalDeadline()));
         if(c.reasonCode()!=null)p.put("reasonCode",c.reasonCode()); p.put("futureOptional","preserved");
         return new MessageCodec().encode(n);
     }
@@ -201,7 +201,30 @@ class PaymentIntegrationTests {
         assertEquals(2,count("outbox_messages"));
         Instant actual=pgSql.queryForObject("SELECT completed_at FROM pg_operation WHERE business_id=?",java.sql.Timestamp.class,id).toInstant();
         assertEquals(actual,sql.queryForObject("SELECT approved_at FROM app.payment_attempts",java.sql.Timestamp.class).toInstant());
-        assertTrue(actual.isAfter(DEADLINE)); // 016 decides deadline validity; 015 still reports the real approval.
+        assertTrue(actual.isBefore(DEADLINE));
+    }
+    @Test void expiredBeforeExternalStartEndsWithoutPgAndTwoWorkersCannotStartIt() throws Exception {
+        UUID id=UUID.randomUUID(); accept(approval(id));
+        sql.update("UPDATE app.payment_attempts SET approval_deadline=clock_timestamp()-interval '1 microsecond' WHERE payment_attempt_id=?",id);
+        var candidate=store.due().getFirst(); var second=new JdbcPayments(sql,tm,outbox);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(()->store.claim(candidate,Duration.ofSeconds(60)));
+            var other=pool.submit(()->second.claim(candidate,Duration.ofSeconds(60)));
+            assertTrue(first.get().isEmpty()); assertTrue(other.get().isEmpty());
+        }
+        assertEquals("STOPPED_BEFORE_APPROVAL",result(id)); assertEquals(0,ledger(id));
+        assertFalse(sql.queryForObject("SELECT external_started FROM app.payment_operations",Boolean.class));
+        assertEquals("DEADLINE_BEFORE_START",sql.queryForObject("SELECT last_error_code FROM app.payment_operations",String.class));
+        assertEquals(1,count("payment_deadline_decisions"));
+        assertEquals(1,count("outbox_messages"));
+    }
+    @Test void alreadyStartedClaimAfterDeadlineStillLooksUpAndReportsActualLateApproval() {
+        UUID id=UUID.randomUUID(); accept(approval(id)); var original=claim(id);
+        sql.update("UPDATE app.payment_attempts SET approval_deadline=clock_timestamp()-interval '1 microsecond' WHERE payment_attempt_id=?",id);
+        expire(id); var restored=claim(id); assertEquals("LOOKUP",restored.action()); assertEquals(original.key(),restored.key());
+        var success=gateway.execute(restored); assertEquals("APPROVED",success.result()); assertTrue(store.save(restored,success));
+        assertTrue(success.completedAt().isAfter(sql.queryForObject("SELECT approval_deadline FROM app.payment_attempts",java.sql.Timestamp.class).toInstant()));
+        assertFalse(store.save(original,Outcome.unknown("PG_TIMEOUT",false,true,"STALE"))); assertEquals(1,ledger(id));
     }
     @Test void temporaryPgFailurePersistsBudgetAndRepostsSameKey() {
         UUID id=UUID.randomUUID(); scenario(id,"APPROVAL",0,0,"APPROVE",1); accept(approval(id));

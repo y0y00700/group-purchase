@@ -3,10 +3,10 @@ server:
 
 app:
   inbox:
-    enabled: false
-    bootstrap-mode: disabled
-    expected-topic-id: ""
-    expected-partitions: 3
+    enabled: ${PURCHASE_INBOX_ENABLED:false}
+    bootstrap-mode: ${PURCHASE_INBOX_BOOTSTRAP_MODE:disabled}
+    expected-topic-id: ${PURCHASE_RESULT_TOPIC_ID:}
+    expected-partitions: ${PURCHASE_RESULT_PARTITIONS:3}
   outbox:
     enabled: true
     poll-ms: 10000

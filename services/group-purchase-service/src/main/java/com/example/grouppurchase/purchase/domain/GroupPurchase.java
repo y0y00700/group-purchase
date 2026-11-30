@@ -9,7 +9,7 @@ public record GroupPurchase(UUID id, UUID sellerId, Status status, SellingTerms 
         Integer initialRecruitmentTarget, long draftVersion, Instant createdAt, Instant updatedAt,
         Instant publishedAt) {
 
-    public enum Status { DRAFT, RECRUITING }
+    public enum Status { DRAFT, RECRUITING, PAYMENT_OPEN, CHECKING_RESULTS, CONFIRMED, EXPIRED }
 
     public static GroupPurchase draft(UUID id, UUID sellerId, SellingTerms terms, Instant now) {
         return new GroupPurchase(id, sellerId, Status.DRAFT, terms, null, 1, now, now, null);

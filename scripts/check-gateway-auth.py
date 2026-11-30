@@ -119,10 +119,18 @@ def cleanup_purchases(member_id):
     owned = (f"buyer_id='{member_id}' OR group_purchase_id IN "
              f"(SELECT id FROM app.group_purchases WHERE seller_id='{member_id}')")
     query = ("BEGIN;"
+             f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM app.saga_payment_attempts WHERE participation_id IN (SELECT id FROM app.participations WHERE {owned})) THEN RAISE EXCEPTION 'fixture has payment obligations; preserve'; END IF; END $$;"
+             f"DELETE FROM app.saga_notifications WHERE participation_id IN (SELECT id FROM app.participations WHERE {owned});"
+             f"DELETE FROM app.saga_executions WHERE task_id IN (SELECT id FROM app.saga_tasks WHERE group_purchase_id IN (SELECT id FROM app.group_purchases WHERE seller_id='{member_id}'));"
+             f"DELETE FROM app.saga_tasks WHERE group_purchase_id IN (SELECT id FROM app.group_purchases WHERE seller_id='{member_id}');"
+             # These fixtures run with result consumption disabled and create no payments.
+             # Remove their new round links before deleting the fixture's purchase records.
+             f"UPDATE app.participations SET round_id=NULL WHERE {owned};"
              f"DELETE FROM app.participation_idempotency WHERE buyer_id='{member_id}' "
              f"OR participation_id IN (SELECT id FROM app.participations WHERE {owned});"
              f"DELETE FROM app.participations WHERE {owned};"
              f"DELETE FROM app.group_purchase_idempotency WHERE member_id='{member_id}';"
+             f"DELETE FROM app.purchase_rounds WHERE group_purchase_id IN (SELECT id FROM app.group_purchases WHERE seller_id='{member_id}');"
              f"DELETE FROM app.group_purchases WHERE seller_id='{member_id}';"
              "COMMIT;")
     script = 'export PGPASSWORD="$(cat /run/secrets/group_purchase_password)"\n'

@@ -83,7 +83,7 @@ class Verification:
     def send(self, payment, kind="PaymentApprovalRequested", refund=None, amount=100, reason="BUYER_CANCELLED", sequence=1, envelope=None):
         payload = {"reasonCode": reason} if kind.endswith("StopRequested") else {"amount": amount, "currency": "KRW"}
         if kind == "PaymentApprovalRequested":
-            payload["approvalDeadline"] = "2026-01-01T00:00:00.000000Z"  # A recorded deadline; 015 does not evaluate it.
+            payload["approvalDeadline"] = "2090-01-01T00:00:00.000000Z"
         if kind == "PaymentRefundRequested":
             payload["reasonCode"] = reason
         context = {"groupPurchaseId": payment, "participationId": payment, "paymentAttemptId": payment}

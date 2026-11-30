@@ -9,7 +9,7 @@ app:
     enabled: ${PAYMENT_INBOX_ENABLED:false}
     bootstrap-mode: ${PAYMENT_INBOX_BOOTSTRAP_MODE:disabled}
     expected-topic-id: ${PAYMENT_COMMAND_TOPIC_ID:}
-    expected-partitions: 3
+    expected-partitions: ${PAYMENT_COMMAND_PARTITIONS:3}
   outbox:
     enabled: true
     poll-ms: 1000

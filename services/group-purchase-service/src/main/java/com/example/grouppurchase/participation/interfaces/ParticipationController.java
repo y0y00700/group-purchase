@@ -14,6 +14,8 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,10 +30,12 @@ import static com.example.grouppurchase.application.RequestFailure.INVALID_REQUE
 public class ParticipationController {
     private final ChangeParticipation commands;
     private final FindParticipations queries;
+    private final com.example.grouppurchase.saga.application.Payments payments;
 
-    public ParticipationController(ChangeParticipation commands, FindParticipations queries) {
+    public ParticipationController(ChangeParticipation commands, FindParticipations queries, com.example.grouppurchase.saga.application.Payments payments) {
         this.commands = commands;
         this.queries = queries;
+        this.payments = payments;
     }
 
     @PostMapping(path = "/group-purchases/{id}/participations", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -58,12 +62,20 @@ public class ParticipationController {
             @RequestParam MultiValueMap<String, String> parameters) {
         var request = ApiInput.page(parameters);
         var page = queries.owned(identity.memberId(), request.limit(), request.cursor());
-        return new Listing(page.items().stream().map(Detail::from).toList(), page.nextCursor());
+        return new Listing(page.items().stream().map(p -> detailFields(identity.memberId(),p)).toList(), page.nextCursor());
     }
 
     @GetMapping("/participations/mine/{id}")
-    Detail detail(@RequestAttribute(GatewayIdentityInterceptor.IDENTITY) Identity identity, @PathVariable String id) {
-        return Detail.from(queries.owned(identity.memberId(), ApiInput.id(id)));
+    Map<String,Object> detail(@RequestAttribute(GatewayIdentityInterceptor.IDENTITY) Identity identity, @PathVariable String id) {
+        return detailFields(identity.memberId(),queries.owned(identity.memberId(), ApiInput.id(id)));
+    }
+
+    private Map<String,Object> detailFields(UUID buyer, Participation p) {
+        var fields=new LinkedHashMap<String,Object>();
+        fields.put("id",p.id()); fields.put("groupPurchaseId",p.groupPurchaseId()); fields.put("quantity",p.quantity());
+        fields.put("unitPrice",p.unitPrice()); fields.put("amount",p.amount()); fields.put("appliedAt",p.appliedAt()); fields.put("cancelledAt",p.cancelledAt());
+        fields.putAll(payments.participation(buyer,p.id()));
+        return fields;
     }
 
     private static String key(HttpServletRequest request) {
@@ -76,14 +88,6 @@ public class ParticipationController {
         return response.body(receipt.bodyBytes());
     }
 
-    record Listing(List<Detail> items, String nextCursor) { }
+    record Listing(List<Map<String,Object>> items, String nextCursor) { }
 
-    record Detail(UUID id, UUID groupPurchaseId, Participation.Status status, int quantity, long unitPrice,
-            long amount, Instant appliedAt, Instant cancelledAt) {
-        static Detail from(Participation participation) {
-            return new Detail(participation.id(), participation.groupPurchaseId(), participation.status(),
-                    participation.quantity(), participation.unitPrice(), participation.amount(), participation.appliedAt(),
-                    participation.cancelledAt());
-        }
-    }
 }
