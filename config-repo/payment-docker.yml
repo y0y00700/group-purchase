@@ -1,0 +1,22 @@
+app:
+  pg:
+    base-url: ${PG_BASE_URL:http://pg-mock:8082}
+  messaging:
+    kafka:
+      bootstrap-servers: kafka:19092
+  configuration:
+    environment: docker
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    hostname: payment-service
+
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/payment?currentSchema=app&connectTimeout=3&socketTimeout=5
+
+server:
+  address: 0.0.0.0

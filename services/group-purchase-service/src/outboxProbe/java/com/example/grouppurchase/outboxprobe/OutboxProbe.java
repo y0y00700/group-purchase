@@ -33,7 +33,8 @@ public final class OutboxProbe {
             }
         } else if(mode.startsWith("seed")) {
             var saved=tx.execute(s -> store.store(new Input(Kind.PaymentApprovalRequested,UUID.randomUUID(),UUID.randomUUID(),
-                    UUID.randomUUID(),null,UUID.randomUUID(),null,Map.of("probe",true))));
+                    UUID.randomUUID(),null,UUID.randomUUID(),null,Map.of("probe",true,"amount",100,"currency","KRW",
+                            "approvalDeadline","2026-01-01T00:00:00.000000Z"))));
             Files.writeString(directory.resolve("message.id"),saved.messageId().toString());
             System.out.println("STORED "+saved.messageId());
             if(mode.equals("seed-hold")) hold(directory,"stored");

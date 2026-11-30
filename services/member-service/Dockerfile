@@ -2,6 +2,7 @@ FROM eclipse-temurin:21-jdk-jammy@sha256:4b1a74fbffbe6b4e7b6f0171a472478282fb463
 WORKDIR /workspace
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
+COPY services/payment-service/build.gradle ./services/payment-service/build.gradle
 COPY infrastructure/config-server ./infrastructure/config-server
 COPY infrastructure/eureka-server ./infrastructure/eureka-server
 COPY infrastructure/api-gateway ./infrastructure/api-gateway

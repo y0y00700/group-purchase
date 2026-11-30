@@ -1,0 +1,65 @@
+plugins {
+  id 'java'
+  id 'org.springframework.boot'
+}
+
+// Verification-only lifecycle barriers; never included in the product image.
+sourceSets {
+  paymentProbe {
+    compileClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+  }
+  crashProbe {
+    java.srcDir rootProject.file('scripts/payment-crash-probe')
+    compileClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+  }
+}
+tasks.register('paymentProbeJar', org.springframework.boot.gradle.tasks.bundling.BootJar) {
+  dependsOn tasks.named('paymentProbeClasses')
+  archiveClassifier = 'payment-probe'
+  mainClass = 'com.example.paymentprobe.PaymentTool'
+  targetJavaVersion = JavaVersion.VERSION_21
+  classpath = sourceSets.paymentProbe.runtimeClasspath
+}
+tasks.register('crashProbeJar', org.springframework.boot.gradle.tasks.bundling.BootJar) {
+  dependsOn tasks.named('crashProbeClasses')
+  archiveClassifier = 'crash-probe'
+  mainClass = 'com.example.paymentprobe.PaymentCrashProbe'
+  targetJavaVersion = JavaVersion.VERSION_21
+  classpath = sourceSets.crashProbe.runtimeClasspath
+}
+tasks.register('verifyPaymentIsolation') {
+  dependsOn tasks.named('bootJar'), tasks.named('crashProbeJar')
+  doLast {
+    def product = zipTree(tasks.named('bootJar').get().archiveFile.get().asFile)
+    assert product.matching { include '**/paymentprobe/**', '**/pgmock/**', 'BOOT-INF/lib/junit-*', 'BOOT-INF/lib/testcontainers-*' }.isEmpty()
+    assert !product.matching { include '**/HttpPgGateway.class' }.isEmpty()
+    assert !product.matching { include '**/InboxConsumerLoop.class' }.isEmpty()
+  }
+}
+tasks.named('check') { dependsOn tasks.named('verifyPaymentIsolation') }
+
+tasks.named('test') {
+  systemProperty 'test.root', rootProject.projectDir.absolutePath
+}
+dependencies {
+  implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+  implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+  implementation 'org.springframework.boot:spring-boot-starter-actuator'
+  implementation 'org.springframework.boot:spring-boot-starter-validation'
+  implementation 'org.springframework.boot:spring-boot-starter-security'
+  implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+  implementation 'org.springframework.boot:spring-boot-starter-flyway'
+  implementation 'org.flywaydb:flyway-database-postgresql'
+  runtimeOnly 'org.postgresql:postgresql'
+  implementation platform("org.springframework.cloud:spring-cloud-dependencies:${rootProject.springCloudVersion}")
+  implementation 'org.springframework.cloud:spring-cloud-starter-config'
+  implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
+  implementation 'org.apache.kafka:kafka-clients'
+  testImplementation 'org.testcontainers:testcontainers-kafka'
+  testImplementation project(':pg-mock')
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'org.testcontainers:testcontainers-postgresql'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
