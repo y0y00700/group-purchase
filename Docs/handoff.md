@@ -4,8 +4,8 @@
 
 - **001~015 로컬 구현·관련 검증 완료**. 015 핵심 6개 사용자 작성·묶음 리뷰·재검증·임시 표식 정리를 마쳤다. 실행 코드는 보존하며 작성 대기는 없다.
 - [015 계획](implementation/plan/015-payment-domain.md#execution-summary) · [결과/새 실행·재사용 근거](implementation/015-payment-domain.md#final-results) · [직접 작성 이력](implementation/015-payment-domain.md#guided-coding) · [PowerShell 직접 테스트](implementation/015-payment-domain.md#manual-tests) · [적용 설명](explanations/payment-domain.md).
-- 현재 브랜치 `feat/payment-domain`, 기준 main `db4981b64e2f091cac3a091dd92b4422a333213d`. 2026-11-30 사용자 요청으로 PR 게시를 진행한다. [브랜치 PR 검색](https://github.com/y0y00700/group-purchase/pulls?q=is%3Apr+head%3Afeat%2Fpayment-domain).
-- PR 착수 원격 확인: 014 [PR #15](https://github.com/y0y00700/group-purchase/pull/15) merged, 최신 main `db4981b` [CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46147984434). 게시 후 최종 head·Checks와 조회 당시 상태만 안내하고 CI 완료 대기/반복 조회는 하지 않는다.
+- 현재 브랜치 `feat/payment-domain`, 기준 main `db4981b64e2f091cac3a091dd92b4422a333213d`. 2026-11-30 [PR #16](https://github.com/y0y00700/group-purchase/pull/16)을 생성했다. 구현 커밋은 `f25b52e784045562386d4adb5e43a40a8fc7d8da`이며 인계 기록 후속 커밋을 포함한 최신 head는 PR을 따른다.
+- PR 착수 원격 확인: 014 [PR #15](https://github.com/y0y00700/group-purchase/pull/15) merged, 최신 main `db4981b` [CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46147984434). [PR #16 Checks](https://github.com/y0y00700/group-purchase/pull/16/checks)는 사용자가 확인한다. 게시 후 최종 head·조회 당시 상태만 안내하고 CI 완료 대기/반복 조회는 하지 않는다.
 - 독립 payment 모듈/DB·3종 명령 영속 접수·PG 승인/중단/전액 환불·고정 키/결과 불명 복구·실행권/이력·결과 Outbox/Kafka를 구현했다.
 - 사용자 코드로 결제 계약 10+실제 DB/Kafka/PG HTTP 19개를 캐시 없이 새 실행해 통과. 전체 build도 통과했으며 공동구매 93개를 포함해 이번 새 실행 122개·재사용 68개로 유효 190개, 실패/오류/skip 0이다.
 - 결제 소스/설정/검증 도구 53개와 제품·두 probe JAR가 기준과 같다. build.gradle은 EOF 빈 줄만 정리했다. 기존 17개 수명/제품 PASS·전체 down/up·HTTP 경계 2개·이미지/메시지/DB/Gateway 근거는 동일성을 확인해 재사용했다. 새 plain JAR는 현재 제품 클래스/리소스와 일치하며 기준 plain 중간 산출물 해시는 재사용 근거에서 제외했다.

@@ -11,6 +11,7 @@
 - 결과·검증 상세는 아래에 기록한다. 2026-11-28 기준 구현의 실행 근거와 2026-11-30 사용자 코드 재검증을 구분한다.
 - **핵심 6개 사용자 작성·묶음 리뷰·관련 재검증·표식 정리 완료**다. 실행 코드를 보존했으며 현재 소스에 학습용 LEARN 표식이나 작성 대기 예외가 없다.
 - 2026-11-30 PR 요청으로 최신 원격을 확인했다. main은 `db4981b64e2f091cac3a091dd92b4422a333213d`로 같고 [main CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46147984434)을 재확인했다. 게시 후 원격 CI는 최종 head의 조회 당시 상태만 안내하고 기다리지 않는다.
+- [PR #16](https://github.com/y0y00700/group-purchase/pull/16)을 생성했다. 구현 커밋 `f25b52e`와 후속 인계 기록을 포함한 최종 head·[Checks](https://github.com/y0y00700/group-purchase/pull/16/checks)를 안내한다. 로컬 검증 완료와 원격 CI 완료는 구분한다.
 
 ## 실제 구현과 경계
 
