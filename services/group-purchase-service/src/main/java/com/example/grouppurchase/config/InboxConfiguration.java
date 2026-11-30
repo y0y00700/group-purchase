@@ -13,7 +13,7 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods=false)
 public class InboxConfiguration {
     @Bean InboxSettings inboxSettings(Environment e) { return InboxSettings.from(e); }
-    @Bean InboxDecoder inboxDecoder(InboxSettings settings,List<IncomingMessageHandler> handlers) {
+    @Bean public InboxDecoder inboxDecoder(InboxSettings settings,List<IncomingMessageHandler> handlers) {
         var decoder=new InboxDecoder(Map.of(settings.topic(),settings.topic()),handlers);
         if(settings.enabled() && !decoder.registeredTypes().containsAll(Set.of("PaymentApprovalResultReported","PaymentRefundResultReported")))
             throw new IllegalStateException("Enabled inbox requires actual approval and refund result handlers (016)");

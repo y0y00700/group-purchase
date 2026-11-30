@@ -27,7 +27,10 @@ public class ApiExceptionResolver implements HandlerExceptionResolver, Ordered {
         if (!request.getRequestURI().startsWith("/api/") || response.isCommitted()) return null;
         int status = failure instanceof ErrorResponse error ? error.getStatusCode().value() : 500;
         String code = null;
-        if (failure instanceof DraftConflict conflict) {
+        if (failure instanceof com.example.grouppurchase.saga.domain.SagaPolicy.SagaRejected rejected) {
+            status = rejected.status();
+            code = rejected.getMessage();
+        } else if (failure instanceof DraftConflict conflict) {
             status = 409;
             code = "GROUP_PURCHASE_" + conflict.reason().name();
         } else if (failure instanceof ParticipationConflict conflict) {

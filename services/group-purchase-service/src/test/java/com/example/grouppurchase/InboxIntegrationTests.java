@@ -61,7 +61,7 @@ class InboxIntegrationTests {
         finally { try { if(config!=null) config.close(); } finally { if(db!=null) db.close(); } }
     }
     @BeforeEach void clear() {
-        sql.execute("TRUNCATE app.inbox_partition_states,app.inbox_failures,app.inbox_attempts,app.inbox_processed_messages,app.outbox_delivery_attempts,app.outbox_messages,app.outbox_streams,app.inbox_probe_business");
+        sql.execute("TRUNCATE app.inbox_partition_states,app.inbox_failures,app.inbox_attempts,app.inbox_processed_messages,app.outbox_delivery_attempts,app.outbox_messages,app.outbox_streams,app.inbox_probe_business CASCADE");
     }
     JdbcInbox.Partition owner(int p) { return inbox.restorePartition(new JdbcInbox.Key(GROUP,TOPIC,p,ROLE),new JdbcInbox.Range(ID,3,0,100,null),true,ID,3).partition(); }
     IncomingRecord raw(int p,long offset,UUID business,byte[] value) { return new IncomingRecord(TOPIC,ID,p,offset,business.toString().getBytes(StandardCharsets.UTF_8),value,List.of(new IncomingRecord.Header("duplicate",null),new IncomingRecord.Header("duplicate",new byte[]{0,-1})),1234,"CREATE_TIME",7); }
@@ -78,9 +78,10 @@ class InboxIntegrationTests {
         };
     }
     @Test void migrationAndProductDisabledAndMissingHandlersFailStartup() {
-        assertThat(sql.queryForObject("SELECT count(*) FROM app.flyway_schema_history WHERE success AND version IS NOT NULL",Long.class)).isEqualTo(5);
+        assertThat(sql.queryForObject("SELECT count(*) FROM app.flyway_schema_history WHERE success AND version IS NOT NULL",Long.class)).isEqualTo(6);
         assertThat(app.getBean(InboxConsumerLoop.class).status()).isEqualTo("DISABLED");
-        assertThatThrownBy(()->start("--app.inbox.enabled=true","--app.inbox.expected-topic-id=expected"))
+        assertThatThrownBy(()->new InboxConfiguration().inboxDecoder(
+                new InboxSettings(true,"localhost:9092","gp.payment.results.v1","test","test","from-origin","expected",3,1),List.of()))
                 .hasStackTraceContaining("requires actual approval and refund result handlers");
         assertThatThrownBy(()->new InboxDecoder(Map.of(TOPIC,ProbeSupport.CANONICAL),List.of(handler(),handler()))).isInstanceOf(IllegalArgumentException.class);
     }

@@ -178,6 +178,11 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
       CONFIG_SERVER_URL: http://config-server:8888
+      PURCHASE_INBOX_ENABLED: ${PURCHASE_INBOX_ENABLED:-false}
+      PURCHASE_RESULT_TOPIC_ID: ${PURCHASE_RESULT_TOPIC_ID:-}
+      PURCHASE_RESULT_PARTITIONS: ${PURCHASE_RESULT_PARTITIONS:-3}
+      PURCHASE_INBOX_BOOTSTRAP_MODE: ${PURCHASE_INBOX_BOOTSTRAP_MODE:-disabled}
+      APP_OUTBOX_POLL_MS: ${PURCHASE_OUTBOX_POLL_MS:-10000}
     secrets:
       - source: group_purchase_password
         target: spring.datasource.password
@@ -210,6 +215,10 @@ services:
       PAYMENT_INBOX_ENABLED: ${PAYMENT_INBOX_ENABLED:-false}
       PAYMENT_COMMAND_TOPIC_ID: ${PAYMENT_COMMAND_TOPIC_ID:-}
       PAYMENT_INBOX_BOOTSTRAP_MODE: ${PAYMENT_INBOX_BOOTSTRAP_MODE:-disabled}
+      PAYMENT_COMMAND_PARTITIONS: ${PAYMENT_COMMAND_PARTITIONS:-3}
+      APP_PAYMENT_WORKER_ENABLED: ${PAYMENT_WORKER_ENABLED:-true}
+      APP_OUTBOX_POLL_MS: ${PAYMENT_OUTBOX_POLL_MS:-10000}
+      PG_BASE_URL: ${PG_BASE_URL:-http://pg-mock:8082}
     secrets:
       - source: payment_password
         target: spring.datasource.password

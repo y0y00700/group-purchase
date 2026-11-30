@@ -45,7 +45,18 @@ class OutboxIntegrationTests {
         config = new ConfigClientIntegrationTests.ConfigServerFixture(Path.of(System.getProperty("test.config-repo")));
         try (var old = start("--spring.flyway.target=3")) {
             migratedPurchase = purchase(old);
-            migratedParticipation = old.getBean(ChangeParticipation.class).apply(UUID.randomUUID(), migratedPurchase, 1, key()).id();
+            // Fixture for the actual V3 schema: current Saga commands require V6 and must not run against V3.
+            migratedParticipation=UUID.randomUUID(); UUID buyer=UUID.randomUUID();
+            var legacy=old.getBean(JdbcTemplate.class);
+            new TransactionTemplate(old.getBean(PlatformTransactionManager.class)).executeWithoutResult(status->{
+                legacy.update("INSERT INTO app.participations(id,group_purchase_id,buyer_id,quantity,unit_price,status,applied_at) VALUES (?,?,?,1,100,'APPLIED',clock_timestamp())",migratedParticipation,migratedPurchase,buyer);
+                legacy.update("UPDATE app.group_purchases SET recruited_quantity=1 WHERE id=?",migratedPurchase);
+                String path="/api/participations/mine/"+migratedParticipation;
+                legacy.update("""
+                    INSERT INTO app.participation_idempotency(buyer_id,operation,idempotency_key,fingerprint_version,fingerprint,participation_id,response_status,response_body,response_location)
+                    VALUES (?,'APPLY',?,1,?,?,201,?,?)
+                    """,buyer,key(),new byte[32],migratedParticipation,"{\"id\":\""+migratedParticipation+"\",\"detailPath\":\""+path+"\"}",path);
+            });
         }
         app = start(); outbox = app.getBean(JdbcOutbox.class); sql = app.getBean(JdbcTemplate.class);
         tx = new TransactionTemplate(app.getBean(PlatformTransactionManager.class));
@@ -56,7 +67,7 @@ class OutboxIntegrationTests {
         }
     }
     @BeforeEach void clear() {
-        sql.execute("TRUNCATE app.outbox_delivery_attempts,app.outbox_messages,app.outbox_streams");
+        sql.execute("TRUNCATE app.outbox_delivery_attempts,app.outbox_messages,app.outbox_streams CASCADE");
     }
     static String key() { return UUID.randomUUID().toString(); }
     static UUID purchase(ConfigurableApplicationContext context) {
@@ -90,11 +101,11 @@ class OutboxIntegrationTests {
         assertThatThrownBy(() -> tx.execute(s -> composition.apply(purchase,attempt,false,true))).isInstanceOf(RuntimeException.class);
         assertThat(count("participations")).isEqualTo(before); assertThat(count("participation_idempotency")).isEqualTo(receipts);
         assertThat(count("outbox_streams")).isZero(); assertThat(count("outbox_messages")).isZero();
-        assertThat(sql.queryForObject("SELECT recruited_quantity FROM app.group_purchases WHERE id=?",Integer.class,purchase)).isZero();
+        assertThat(sql.queryForObject("SELECT coalesce(sum(applied_quantity),0) FROM app.purchase_rounds WHERE group_purchase_id=?",Integer.class,purchase)).isZero();
         var saved = tx.execute(s -> composition.apply(purchase,attempt,false,false));
         assertThat(saved.sequence()).isEqualTo(1); assertThat(count("participations")).isEqualTo(before+1);
         assertThat(count("participation_idempotency")).isEqualTo(receipts+1);
-        assertThat(sql.queryForObject("SELECT recruited_quantity FROM app.group_purchases WHERE id=?",Integer.class,purchase)).isEqualTo(1);
+        assertThat(sql.queryForObject("SELECT applied_quantity FROM app.purchase_rounds WHERE group_purchase_id=?",Integer.class,purchase)).isEqualTo(1);
     }
     /** Test-only business + outbox composition. Product participation API is unchanged. */
     record TestComposition(ChangeParticipation participation, StoreOutgoingMessage outbox) {

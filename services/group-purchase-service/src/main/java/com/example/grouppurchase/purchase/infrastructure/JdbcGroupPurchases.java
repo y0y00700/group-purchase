@@ -18,7 +18,8 @@ import org.springframework.stereotype.Repository;
 public class JdbcGroupPurchases implements GroupPurchases {
     private static final String OPEN = """
             p.status = 'RECRUITING' AND p.final_deadline > statement_timestamp()
-                AND p.recruited_quantity < p.initial_recruitment_target
+                AND COALESCE((SELECT r.applied_quantity < r.target_quantity FROM app.purchase_rounds r
+                    WHERE r.group_purchase_id=p.id AND r.state<>'CLOSED'),true)
             """;
     private static final String VIEW =
             "SELECT p.*, COALESCE(" + OPEN + ", false) AS recruitment_open FROM app.group_purchases p ";
@@ -87,17 +88,8 @@ public class JdbcGroupPurchases implements GroupPurchases {
     public Optional<Recruitment> lockPublished(UUID id) {
         return jdbc.sql("SELECT * FROM app.group_purchases WHERE id = :id AND published_at IS NOT NULL FOR UPDATE")
                 .param("id", id)
-                .query((row, index) -> new Recruitment(readPurchase(row, index), row.getInt("recruited_quantity")))
+                .query((row, index) -> new Recruitment(readPurchase(row, index)))
                 .optional();
-    }
-
-    @Override
-    public void changeRecruitedQuantity(UUID id, int difference) {
-        int updated = jdbc.sql("""
-                UPDATE app.group_purchases SET recruited_quantity = recruited_quantity + :difference
-                WHERE id = :id
-                """).param("id", id).param("difference", difference).update();
-        if (updated != 1) throw new IllegalStateException("Locked purchase disappeared");
     }
 
     @Override

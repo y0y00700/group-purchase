@@ -50,7 +50,7 @@ public class JdbcParticipations implements Participations {
     public long appliedQuantity(UUID groupPurchaseId, UUID buyerId) {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(quantity), 0) FROM app.participations
-                WHERE group_purchase_id = :purchase AND buyer_id = :buyer AND status = 'APPLIED'
+                WHERE group_purchase_id = :purchase AND buyer_id = :buyer AND status IN ('APPLIED','PAID','CONFIRMED')
                 """).param("purchase", groupPurchaseId).param("buyer", buyerId).query(Long.class).single();
     }
 

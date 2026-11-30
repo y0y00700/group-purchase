@@ -18,8 +18,6 @@ public interface GroupPurchases {
 
     Optional<Recruitment> lockPublished(UUID id);
 
-    void changeRecruitedQuantity(UUID id, int difference);
-
     Optional<View> findOwned(UUID id, UUID sellerId);
 
     Optional<View> findPublished(UUID id);
@@ -28,7 +26,7 @@ public interface GroupPurchases {
 
     List<View> listOpen(Position after, int limit);
 
-    record Recruitment(GroupPurchase purchase, int recruitedQuantity) { }
+    record Recruitment(GroupPurchase purchase) { }
 
     record View(GroupPurchase purchase, boolean recruitmentOpen) { }
 

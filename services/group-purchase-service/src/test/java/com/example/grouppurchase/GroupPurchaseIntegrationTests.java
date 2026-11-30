@@ -89,7 +89,7 @@ class GroupPurchaseIntegrationTests {
     private static ConfigurableApplicationContext app(String... extra) {
         var arguments = new ArrayList<>(List.of("--spring.profiles.active=local",
                 "--CONFIG_SERVER_URL=" + config.url(), "--spring.cloud.config.enabled=true",
-                "--eureka.client.enabled=false", "--server.port=0"));
+                "--eureka.client.enabled=false", "--server.port=0", "--app.saga.recovery-enabled=false"));
         arguments.addAll(List.of(extra));
         return database.configure(new SpringApplicationBuilder(GroupPurchaseApplication.class), "local")
                 .run(arguments.toArray(String[]::new));
@@ -576,7 +576,7 @@ class GroupPurchaseIntegrationTests {
     }
 
     private static void assertRecruited(String purchase, int expected) throws Exception {
-        assertThat(sqlInt("SELECT recruited_quantity FROM app.group_purchases WHERE id = '" + purchase + "'"))
+        assertThat(sqlInt("SELECT COALESCE(sum(applied_quantity),0) FROM app.purchase_rounds WHERE group_purchase_id = '" + purchase + "'"))
                 .isEqualTo(expected);
         assertThat(sqlInt("SELECT COALESCE(SUM(quantity),0) FROM app.participations WHERE group_purchase_id = '"
                 + purchase + "' AND status = 'APPLIED'")).isEqualTo(expected);
