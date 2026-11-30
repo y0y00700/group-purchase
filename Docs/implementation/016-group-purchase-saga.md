@@ -6,6 +6,8 @@
 
 <a id="final-results"></a>
 
+2026-11-30 [PR #17](https://github.com/y0y00700/group-purchase/pull/17)을 생성했다. 구현 커밋은 `5650ad13757b61bb80ddbc41d4cea473d9fca473`이며 후속 인계 커밋을 포함한 최종 head는 PR을 따른다. [Checks](https://github.com/y0y00700/group-purchase/pull/17/checks)의 결과는 로컬 검증과 별개이며 게시 후 완료 대기/반복 조회는 하지 않는다.
+
 ## 사용자 코드 리뷰와 최종 검증
 
 2026-11-30 사용자 작성 원본을 `.tmp/016-user-review/JdbcSaga.user-original.java`에 보존하고 여섯 구간을 함께 리뷰했다. 핵심 로직 오류는 없었다. 기준 구현과의 토큰 차이는 SQL 텍스트 블록의 일률적인 추가 들여쓰기였으며, 컴파일한 `javap -c -p -s -constants` 결과도 기준과 같았다. 실행 코드를 유지하면서 학습 표식·주석 처리한 대기 예외·불필요한 들여쓰기만 정리했다. 정리한 전체 JdbcSaga 소스는 보존한 동작 기준 소스와 일치한다.
