@@ -200,6 +200,43 @@ services:
       start_period: 30s
     stop_grace_period: 70s
 
+  payment-service:
+    build:
+      context: .
+      dockerfile: services/payment-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URL: http://config-server:8888
+      PAYMENT_INBOX_ENABLED: ${PAYMENT_INBOX_ENABLED:-false}
+      PAYMENT_COMMAND_TOPIC_ID: ${PAYMENT_COMMAND_TOPIC_ID:-}
+      PAYMENT_INBOX_BOOTSTRAP_MODE: ${PAYMENT_INBOX_BOOTSTRAP_MODE:-disabled}
+    secrets:
+      - source: payment_password
+        target: spring.datasource.password
+      - source: pg_mock_api_credential
+        target: app.pg.api-credential
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PAYMENT_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8083/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    stop_grace_period: 70s
+
   member-service:
     logging:
       driver: json-file

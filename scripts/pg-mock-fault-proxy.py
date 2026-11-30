@@ -75,6 +75,24 @@ def main():
             finally:
                 connection.close()
 
+        def do_GET(self):
+            # Recovery must query the same endpoint after the selected POST response was lost.
+            connection = http.client.HTTPConnection(backend.hostname, backend.port, timeout=15)
+            try:
+                headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "connection", "transfer-encoding")}
+                connection.request("GET", self.path, headers=headers)
+                response = connection.getresponse()
+                data = response.read()
+                self.send_response(response.status)
+                for name, value in response.getheaders():
+                    if name.lower() not in ("connection", "transfer-encoding", "content-length", "server", "date"):
+                        self.send_header(name, value)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            finally:
+                connection.close()
+
     with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         diagnostic(server.server_port)
         server.serve_forever(poll_interval=0.1)

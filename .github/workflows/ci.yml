@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE_PROJECT_NAME: group-purchase-014
+      COMPOSE_PROJECT_NAME: group-purchase-015
       COMPOSE_FILE: compose.yml:infrastructure/pg-mock/compose-verification.yml
 
     steps:
@@ -50,7 +50,7 @@ jobs:
           cache: gradle
 
       - name: Build member product JAR and Kafka verification JAR
-        run: bash ./gradlew :pg-mock:bootJar :member-service:bootJar :group-purchase-service:bootJar :group-purchase-service:kafkaProbeJar :group-purchase-service:outboxProbeJar :group-purchase-service:inboxProbeJar --no-daemon
+        run: bash ./gradlew :payment-service:bootJar :payment-service:paymentProbeJar :pg-mock:bootJar :member-service:bootJar :group-purchase-service:bootJar :group-purchase-service:kafkaProbeJar :group-purchase-service:outboxProbeJar :group-purchase-service:inboxProbeJar --no-daemon
 
       - name: Prepare job-local secrets
         run: python3 scripts/prepare-ci-secrets.py
@@ -58,20 +58,23 @@ jobs:
       - name: Validate Compose definition
         run: docker compose config --quiet
 
-      - name: Build and start nine services and topic initialization
+      - name: Build and start ten services and topic initialization
         run: docker compose up --build --wait --wait-timeout 240
 
       - name: Check Kafka contracts and both listeners
-        run: python3 scripts/check-kafka.py --project group-purchase-014
+        run: python3 scripts/check-kafka.py --project group-purchase-015
 
       - name: Check product Outbox scheduler and original Kafka bytes
-        run: python3 scripts/check-outbox.py --project group-purchase-014
+        run: python3 scripts/check-outbox.py --project group-purchase-015
 
       - name: Check inbox transactions, held source and DLT on both listeners
-        run: python3 scripts/check-inbox.py --project group-purchase-014
+        run: python3 scripts/check-inbox.py --project group-purchase-015
 
       - name: Check PG approval refund conflicts retries and actual response loss
         run: python3 scripts/check-pg-mock.py
+
+      - name: Check real payment command handlers PG reconciliation and Kafka results
+        run: python3 scripts/check-payment.py --project group-purchase-015
 
       - name: Check database boundaries and persistence
         run: python3 scripts/check-postgres.py --stage application --persistence
