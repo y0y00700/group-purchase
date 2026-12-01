@@ -1,0 +1,22 @@
+app:
+  receiver:
+    base-url: ${NOTIFICATION_RECEIVER_URL:http://notification-mock:8085}
+  messaging:
+    kafka:
+      bootstrap-servers: kafka:19092
+  configuration:
+    environment: docker
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    hostname: notification-service
+
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/notification?currentSchema=app&connectTimeout=3&socketTimeout=5
+
+server:
+  address: 0.0.0.0

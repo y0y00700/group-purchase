@@ -6,7 +6,7 @@ configs=/opt/kafka/bin/kafka-configs.sh
 while IFS= read -r topic; do
   [[ -z "$topic" || "$topic" == \#* ]] && continue
   maximum=1048576
-  [[ "$topic" == gp.payment.results.dlt.v1 ]] && maximum=4194304
+  [[ "$topic" == *.dlt.v1 ]] && maximum=4194304
   settings=(min.insync.replicas=1 cleanup.policy=delete retention.ms=604800000 retention.bytes=-1 segment.ms=3600000 max.message.bytes="$maximum")
   args=()
   for setting in "${settings[@]}"; do args+=(--config "$setting"); done

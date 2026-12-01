@@ -1,0 +1,12 @@
+services:
+  notification-mock:
+    entrypoint: ["python", "/verification/notification-mock-control.py"]
+    environment:
+      CONTROL_CREDENTIAL_FILE: /run/secrets/notification_mock_control_credential
+    secrets:
+      - notification_mock_control_credential
+    volumes:
+      - ./scripts/notification-mock-control.py:/verification/notification-mock-control.py:ro
+secrets:
+  notification_mock_control_credential:
+    file: ./secrets/notification_mock_control_credential
