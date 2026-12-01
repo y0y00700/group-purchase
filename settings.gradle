@@ -33,3 +33,6 @@ project(':member-service').projectDir = file('services/member-service')
 
 include 'payment-service'
 project(':payment-service').projectDir = file('services/payment-service')
+
+include 'notification-service'
+project(':notification-service').projectDir = file('services/notification-service')

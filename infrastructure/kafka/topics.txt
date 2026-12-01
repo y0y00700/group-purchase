@@ -2,3 +2,5 @@ gp.payment.commands.v1
 gp.payment.results.v1
 gp.notification.requests.v1
 gp.payment.results.dlt.v1
+gp.payment.commands.dlt.v1
+gp.notification.requests.dlt.v1

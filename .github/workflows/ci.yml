@@ -11,6 +11,47 @@ permissions:
   contents: read
 
 jobs:
+  notification-smoke:
+    name: Isolated notification product and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: group-purchase-017
+      COMPOSE_FILE: compose.yml:infrastructure/pg-mock/compose-verification.yml:infrastructure/notification-mock/compose-verification.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build product and isolated probes
+        run: bash ./gradlew :member-service:bootJar :group-purchase-service:bootJar :payment-service:paymentProbeJar :notification-service:check --no-daemon
+      - name: SQLite contract including real busy and COMMIT failure
+        run: python3 -m unittest discover -s infrastructure/notification-mock -p test_receiver.py -v
+      - name: Prepare job credentials and start products
+        run: |
+          python3 scripts/prepare-ci-secrets.py
+          docker compose up --build --wait --wait-timeout 240
+      - name: Verify real producer payloads receipts EOF processes and dependencies
+        run: python3 scripts/check-notification.py --project group-purchase-017 --lifecycle
+      - name: Diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=80
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: notification-product-evidence
+          path: .tmp/017-baseline/product
+      - name: Stop isolated products preserving volumes
+        if: always()
+        run: docker compose down
+
   build-test:
     name: Build and test
     runs-on: ubuntu-latest
@@ -27,7 +68,12 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Build and test
+      - name: Set up Python for the SQLite receiver
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Build and test with notification receiver
         run: bash ./gradlew build --no-daemon
 
   saga-smoke:

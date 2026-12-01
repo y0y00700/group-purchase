@@ -1,0 +1,47 @@
+plugins { id 'java'; id 'org.springframework.boot' }
+dependencies {
+  implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+  implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+  implementation 'org.springframework.boot:spring-boot-starter-actuator'
+  implementation 'org.springframework.boot:spring-boot-starter-validation'
+  implementation 'org.springframework.boot:spring-boot-starter-security'
+  implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+  implementation 'org.springframework.boot:spring-boot-starter-flyway'
+  implementation 'org.flywaydb:flyway-database-postgresql'
+  runtimeOnly 'org.postgresql:postgresql'
+  implementation platform("org.springframework.cloud:spring-cloud-dependencies:${rootProject.springCloudVersion}")
+  implementation 'org.springframework.cloud:spring-cloud-starter-config'
+  implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
+  implementation 'org.apache.kafka:kafka-clients'
+  testImplementation 'org.testcontainers:testcontainers-kafka'
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'org.testcontainers:testcontainers-postgresql'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+sourceSets {
+  notificationProbe {
+    compileClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+  }
+}
+tasks.register('notificationProbeJar', org.springframework.boot.gradle.tasks.bundling.BootJar) {
+  dependsOn tasks.named('notificationProbeClasses')
+  archiveClassifier = 'notification-probe'
+  mainClass = 'com.example.notificationprobe.NotificationProbe'
+  targetJavaVersion = JavaVersion.VERSION_21
+  classpath = sourceSets.notificationProbe.runtimeClasspath
+}
+tasks.named('test') {
+  dependsOn tasks.named('notificationProbeJar')
+  systemProperty 'test.root', rootProject.projectDir.absolutePath
+  systemProperty 'test.probe', tasks.named('notificationProbeJar').get().archiveFile.get().asFile.absolutePath
+}
+tasks.register('verifyNotificationIsolation') {
+  dependsOn tasks.named('bootJar'), tasks.named('notificationProbeJar')
+  doLast {
+    def product = zipTree(tasks.named('bootJar').get().archiveFile.get().asFile)
+    assert product.matching { include '**/notificationprobe/**', 'BOOT-INF/lib/junit-*', 'BOOT-INF/lib/testcontainers-*' }.isEmpty()
+    assert !product.matching { include '**/InboxConsumerLoop.class', '**/HttpReceiver.class' }.isEmpty()
+  }
+}
+tasks.named('check') { dependsOn tasks.named('verifyNotificationIsolation') }

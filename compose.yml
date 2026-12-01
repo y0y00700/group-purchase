@@ -246,6 +246,62 @@ services:
         max-file: "3"
     stop_grace_period: 70s
 
+  notification-mock:
+    build:
+      context: infrastructure/notification-mock
+    secrets:
+      - notification_mock_api_credential
+    volumes:
+      - notification-ledger:/data
+    ports:
+      - "127.0.0.1:${NOTIFICATION_MOCK_PORT:-8085}:8085"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8085/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    stop_grace_period: 10s
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URL: http://config-server:8888
+      NOTIFICATION_INBOX_ENABLED: ${NOTIFICATION_INBOX_ENABLED:-false}
+      NOTIFICATION_REQUEST_TOPIC_ID: ${NOTIFICATION_REQUEST_TOPIC_ID:-}
+      NOTIFICATION_REQUEST_PARTITIONS: ${NOTIFICATION_REQUEST_PARTITIONS:-3}
+      NOTIFICATION_INBOX_BOOTSTRAP_MODE: ${NOTIFICATION_INBOX_BOOTSTRAP_MODE:-disabled}
+      NOTIFICATION_DELIVERY_ENABLED: ${NOTIFICATION_DELIVERY_ENABLED:-true}
+      NOTIFICATION_RECEIVER_URL: ${NOTIFICATION_RECEIVER_URL:-http://notification-mock:8085}
+    secrets:
+      - source: notification_password
+        target: spring.datasource.password
+      - source: notification_mock_api_credential
+        target: app.receiver.api-credential
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${NOTIFICATION_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8084/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    stop_grace_period: 70s
+
   member-service:
     logging:
       driver: json-file
@@ -332,6 +388,8 @@ secrets:
     file: ./secrets/member_internal_credential
   group_purchase_internal_credential:
     file: ./secrets/group_purchase_internal_credential
+  notification_mock_api_credential:
+    file: ./secrets/notification_mock_api_credential
   notification_password:
     file: ./secrets/notification_password
 
@@ -339,3 +397,4 @@ volumes:
   pg-mock-postgres-data:
   kafka-data:
   postgres-data:
+  notification-ledger:

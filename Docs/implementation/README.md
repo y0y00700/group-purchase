@@ -4,7 +4,8 @@
 
 | 구분 | 문서 | 상태 |
 |---|---|---|
-| 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~016 로컬 구현·검증 완료 |
+| 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~017 로컬 구현·검증 완료 |
+| 완료 구현 | [017 알림 계획](plan/017-notification-domain.md#execution-summary) · [결과·핵심 6개·직접 테스트](017-notification-domain.md) | 핵심 6개 사용자 작성·묶음 리뷰·관련 재검증·임시 표식 정리 완료. 사용자 Java 23·SQLite 6 새 실행, 동일 제품의 기존 16묶음/37 receipt 근거 재사용 |
 | 완료 구현 | [016 공동구매 Saga](plan/016-group-purchase-saga.md#execution-summary) · [결과·직접 작성·테스트](016-group-purchase-saga.md) | A/B/C 전체·핵심 6개 사용자 작성·묶음 리뷰/재검증·임시 표식 정리 완료. 유효 218개 중 사용자 코드 38개 새 실행 |
 | 완료 계획 | [015 결제 도메인](plan/015-payment-domain.md#execution-summary) | 핵심 6개 사용자 작성·묶음 리뷰·재검증·임시 표식 정리 완료 |
 | 완료 결과 | [015 결과·직접 작성·PowerShell 테스트](015-payment-domain.md#final-results) | 사용자 코드로 결제 29개 새 실행·전체 build 통과, 유효 190개. 기존 수명/Compose 근거 재사용과 최신 PR/CI는 결과·인계 참조 |
