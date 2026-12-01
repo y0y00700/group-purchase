@@ -49,7 +49,7 @@ spring:
               uri: lb://group-purchase
               metadata:
                 auth-policy: protected
-                required-role: OPERATOR
+                required-role: UNSUPPORTED_ROLE
               predicates:
                 - ExactPath=/_fixture/role-invalid
             - id: refused

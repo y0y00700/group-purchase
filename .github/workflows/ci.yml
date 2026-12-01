@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Build product JARs and isolated recovery probes
-        run: bash ./gradlew :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
+        run: bash ./gradlew :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
       - name: Prepare isolated secrets and products
         run: |
           python3 scripts/prepare-ci-secrets.py

@@ -94,6 +94,35 @@ DB 반영에는 Inbox/업무/필요 Outbox 또는 별도 종결과 `next_offset=
 
 HTTP 응답 유실 프록시, 모든 C 종류 각각의 운영 접수+일반 worker+두 JVM+응답 유실 조합을 한꺼번에 실행한 검증은 없다. 위 표의 저장 경계·기존 worker·실제 PG/수신기/프로세스 근거를 구분해 재사용했다. 사용자 직접 PowerShell 로그인 입력은 자동 실행하지 않았고 명령 구문만 검사했다. 실제 HTTP는 제품 검증 스크립트로 실행했다. 사용자 여섯 본문은 아래 새 실행으로 검증했다. 원격 CI 완료는 로컬 성공과 구분하며 PR Checks를 따른다.
 
+<a id="ci-diagnosis"></a>
+
+### PR #19 CI 실패 원인 확인 · 2026-12-01 KST
+
+사용자 요청으로 head `b5b6781569e19523053dbd2ec7856455009266cb`의 [CI 실행 46658328695](https://github.com/y0y00700/group-purchase/actions/runs/46658328695)을 확인했다. 로컬 head도 같다. 5개 job 중 Build and test·Isolated operational recovery API가 실패했고 Images and Compose·알림·Saga 3개는 성공했다.
+
+| 실패 작업 | 확인한 근거·원인 | 필요한 수정 |
+|---|---|---|
+| [Build and test](https://github.com/y0y00700/group-purchase/actions/runs/46658328695/job/142680735710) | Gateway 테스트 20개 중 `RoutingIntegrationTests.rejectsMissingAndUnsupportedRoleConfiguration` 하나가 113행에서 실패했다. [테스트 설정](../../infrastructure/api-gateway/src/test/resources/application.yml)은 role-invalid에 OPERATOR를 사용하지만 018은 OPERATOR를 지원한다. [필터](../../infrastructure/api-gateway/src/main/java/com/example/apigateway/AuthRouteFilter.java)는 해당 fixture에 운영 service/path가 없어 404로 거절하는데 기존 검사는 403/INVALID_ROUTE_POLICY를 기대한다. | 미지원 역할 fixture를 실제 미지원 값으로 변경하고, 기존 OPERATOR 허용/구매자 거절 검사를 유지한다. 제품에서 OPERATOR 지원을 제거하는 수정은 필요하지 않다. |
+| [Isolated operational recovery API](https://github.com/y0y00700/group-purchase/actions/runs/46658328695/job/142680735129) | 원본 재처리·실제 DB/Kafka 장애 복구·알림 LOOKUP/EOF/receipt 1회 검사는 PASS 뒤 `native payment` readiness 100초 대기에서 실패했다. artifact의 `native-payment.log`는 **Unable to access jarfile .../payment-service-0.0.1-SNAPSHOT.jar**다. [워크플로](../../.github/workflows/ci.yml)의 해당 job은 paymentProbeJar만 만들고 payment bootJar를 빠뜨렸다. Docker 내부 빌드는 runner의 build/libs에 제품 JAR를 만들지 않는다. | 해당 job 빌드 목록에 `:payment-service:bootJar` 추가. native 검사 전 JAR 존재/프로세스 종료를 확인하면 실패 원인도 즉시 드러난다. |
+
+원격 artifact `15494098413`은 `.tmp/018-ci-diagnosis/46658328695/evidence.zip`에 보존했다. 12월 1일 진단 당시에는 제품/테스트/실행 설정 수정·빌드·재실행·push 없이 원인만 확인했다. 후속 수정과 검증은 아래를 따르며 기존 로컬 성공을 원격 성공으로 대체하지 않는다.
+
+### CI 실패 두 원인 수정·로컬 검증 · 2026-12-02 KST
+
+사용자의 push 요청으로 위 두 수정만 반영했다. Gateway의 role-invalid 테스트 설정을 `UNSUPPORTED_ROLE`로 바꾸고, operations-smoke의 runner 빌드 명령에 `:payment-service:bootJar`를 추가했다. 기존 OPERATOR 허용/구매자 거절 검사와 제품 실행 로직은 유지했다. 착수 때 PR #19 open·head `b5b6781`, main `b5f3587`의 네 Checks 성공과 기존 head의 두 실패/세 성공을 다시 확인했다.
+
+PowerShell 작업 디렉터리는 프로젝트 루트다. 실제 실행한 명령은 다음과 같다.
+
+```powershell
+.\gradlew.bat :api-gateway:test :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --rerun-tasks --no-daemon
+```
+
+**BUILD SUCCESSFUL·30개 작업 새 실행**, Gateway 인증 8·오류 분류 2·라우팅 10으로 **20개 새 테스트 통과**, 실패/오류/skip 0이다. 결제 제품/검증 JAR 각각의 존재와 회원·Gateway·공동구매·결제·알림 제품 JAR 5개의 ZIP CRC·실행 manifest·검증 패키지 격리도 확인했다. 기존 XML/UP-TO-DATE를 새 실행으로 세지 않았다.
+
+근거는 `.tmp/018-ci-fix-20261202/validation.log`, `gateway-xml/`, `gateway-summary.json`, `products.json`이다. 이번에는 Compose 전체 lifecycle·다른 업무 테스트를 다시 실행하지 않았다. 제품 코드 변경 없이 테스트 설정/빌드 목록을 고친 범위의 검증이며 새 원격 CI 성공을 뜻하지 않는다.
+
+사용자도 Java 21과 기존 Gradle 환경에서 위 명령을 실행할 수 있다. 정상 결과는 BUILD SUCCESSFUL, Gateway 20개 성공과 `services/payment-service/build/libs/payment-service-0.0.1-SNAPSHOT.jar`·`payment-service-0.0.1-SNAPSHOT-payment-probe.jar` 생성이다. 별도 서비스 기동/업무 데이터 변경이 없어 실행 후 서비스 종료·원장 복구는 필요하지 않다. 런타임 직접 테스트는 [기존 절차](#manual-tests)를 따른다. 수정 커밋의 최종 head·당시 Checks는 PR/인계에서 관리하고 push 후 CI 완료를 기다리거나 반복 조회하지 않는다.
+
 ## 사용자 작성·묶음 리뷰 결과
 
 사용자 원본·전체 status/patch를 `.tmp/018-user-review/9fae3a7723084ae8b1b66f3a2414384d/user-original/`에 보존했다. 여섯 본문의 실행 토큰(SQL/문자열 포함)이 기준과 같고 로직 오류는 없었다. Step 5의 `return true` 뒤에 남은 작성용 예외는 도달 불가능 문장을 만드는 임시 표식이므로 제거했다. 나머지 학습 안내/주석 처리 예외와 한 칸 들여쓰기만 정리했고 사용자가 작성한 실행 로직은 유지했다.
