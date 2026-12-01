@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.config.import=file:${test.config-repo}/api-gateway.yml",
-        "management.server.port=0"
+        "management.server.port=0", "app.auth.payment-internal-credential=isolated-payment-operations-credential", "app.auth.notification-internal-credential=isolated-notification-operations-credential"
 })
 class GatewayAuthIntegrationTests {
     private static final String PURCHASES = "/api/group-purchases";
@@ -52,8 +52,32 @@ class GatewayAuthIntegrationTests {
                 () -> "http://127.0.0.1:" + MEMBER.getAddress().getPort());
         registry.add("spring.cloud.discovery.client.simple.instances.group-purchase[0].uri",
                 () -> "http://127.0.0.1:" + GROUP.getAddress().getPort());
+        for(String service:java.util.List.of("payment","notification"))registry.add("spring.cloud.discovery.client.simple.instances."+service+"[0].uri",()->"http://127.0.0.1:"+GROUP.getAddress().getPort());
     }
 
+    @Test
+    void operatorRoutesUseCurrentRoleAndServiceSpecificCredential() throws Exception {
+        var headers=Map.of("Cookie","GP_SESSION=operator","X-CSRF-TOKEN","token","X-Internal-Credential","forged");
+        for(String service:java.util.List.of("group-purchase","payment","notification")) {
+            String path="/api/operations/"+service+"/partitions";
+            assertThat(request(path,"GET","",headers).statusCode()).isEqualTo(200);
+            var forwarded=GROUPS.stream().filter(r->r.path().equals(path)).reduce((a,b)->b).orElseThrow();
+            assertThat(forwarded.headers().getFirst("X-Authenticated-Roles")).isEqualTo("OPERATOR");
+            assertThat(forwarded.headers().getFirst("X-Internal-Credential")).isEqualTo(service.equals("group-purchase")?GROUP_SECRET:"isolated-"+service+"-operations-credential");
+            assertThat(forwarded.headers().getFirst("Cookie")).isNull();
+            assertProblem(request(path,"GET","",Map.of("Cookie","GP_SESSION=buyer")),403,"OPERATOR_ROLE_REQUIRED");
+            assertProblem(request(path,"GET","",Map.of()),401,"UNAUTHENTICATED");
+            assertProblem(request("/api/operations/"+service+"/requests","POST","{}",Map.of("Cookie","GP_SESSION=operator")),403,"CSRF_INVALID");
+        }
+    }
+    @Test
+    void operationRoutesRejectArbitraryServicesPathsEncodedAliasesAndMethods() throws Exception {
+        for(String path:java.util.List.of("/api/operations/member/partitions","/api/operations/payment/internal/auth/check",
+                "/api/operations/payment/actuator/health","/api/operations/payment/partitions/","/api/operations/payment%2fpartitions",
+                "/api/operations/payment//partitions","/api/operations/payment/requests/"+ID+"/other"))
+            assertThat(request(path,"GET","",Map.of("Cookie","GP_SESSION=operator")).statusCode()).as(path).isEqualTo(404);
+        assertThat(request("/api/operations/payment/partitions","DELETE","",Map.of()).statusCode()).isEqualTo(404);
+    }
     @AfterAll
     static void stop() {
         MEMBER.stop(0);
@@ -290,6 +314,10 @@ class GatewayAuthIntegrationTests {
         exchange.getResponseHeaders().add("Set-Cookie", "GP_SESSION=ignored");
         String session = received.headers().getFirst("Cookie").substring("GP_SESSION=".length());
         switch (session) {
+            case "operator" -> {
+                if(received.body().contains("POST") && !"token".equals(received.headers().getFirst("X-CSRF-TOKEN")))respond(exchange,403,"{\"code\":\"CSRF_INVALID\"}");
+                else respond(exchange,200,SUCCESS.replace("\"SELLER\",\"BUYER\"","\"OPERATOR\""));
+            }
             case "unknown" -> respond(exchange, 401, "{\"code\":\"UNAUTHENTICATED\"}");
             case "csrf" -> respond(exchange, 403, "{\"code\":\"CSRF_INVALID\"}");
             case "denied" -> respond(exchange, 403, "{\"code\":\"INTERNAL_CALLER_DENIED\"}");

@@ -28,6 +28,9 @@ public final class InboxConsumerLoop implements Runnable,AutoCloseable {
     private volatile boolean stopping;
     private volatile String status="DISABLED";
     private volatile int held;
+    private volatile com.example.grouppurchase.operations.infrastructure.RecoverPartition recovery;
+    private volatile com.example.grouppurchase.operations.infrastructure.OperationsStore operations;
+    public void operations(com.example.grouppurchase.operations.infrastructure.RecoverPartition recovery,com.example.grouppurchase.operations.infrastructure.OperationsStore operations) {this.operations=operations;this.recovery=recovery;}
     private Thread thread;
     private long databaseRetryAt,metadataAt,previousPoll;
     private InboxProcessor.DatabaseUncertain uncertain;
@@ -48,7 +51,7 @@ public final class InboxConsumerLoop implements Runnable,AutoCloseable {
             consumer=c;
             c.subscribe(List.of(settings.topic()),new ConsumerRebalanceListener() {
                 @Override public void onPartitionsAssigned(Collection<TopicPartition> partitions) { c.pause(partitions); pending.addAll(partitions); }
-                @Override public void onPartitionsRevoked(Collection<TopicPartition> partitions) { commitCompleted(partitions); discard(partitions); }
+                @Override public void onPartitionsRevoked(Collection<TopicPartition> partitions) { commitCompleted(partitions); if(operations!=null)for(var p:partitions){var owner=owners.get(p);if(owner!=null)try{operations.release(owner);}catch(RuntimeException ignored){}} discard(partitions); }
                 @Override public void onPartitionsLost(Collection<TopicPartition> partitions) { discard(partitions); }
             });
             while(!stopping) {
@@ -76,12 +79,29 @@ public final class InboxConsumerLoop implements Runnable,AutoCloseable {
                         }
                         uncertain=null; databaseRetryAt=0; pending.addAll(c.assignment()); owners.clear(); safe.clear();
                     }
-                    if(now>=metadataAt) { pending.addAll(c.assignment()); c.pause(c.assignment()); metadataAt=now+Duration.ofSeconds(30).toNanos(); }
+                    if(now>=metadataAt) {
+                        // Metadata observation is not assignment acquisition and must not replace owner tokens.
+                        for(var entry:owners.entrySet()) {
+                            var range=metadata.range(c,entry.getKey());var owner=entry.getValue();
+                            if(!range.topicId().equals(owner.topicId()) || range.partitionCount()!=settings.partitions()) {
+                                store.transaction(()->{store.gap(owner,"TOPIC_IDENTITY_CONFLICT");return null;});c.pause(List.of(entry.getKey()));
+                            }
+                        }
+                        metadataAt=now+Duration.ofSeconds(30).toNanos();
+                    }
                     // One partition per poll keeps even assignment preparation bounded.
                     if(!pending.isEmpty()) {
                         var p=pending.iterator().next();
                         if(c.assignment().contains(p)) restorePartition(c,metadata,p);
                         pending.remove(p);
+                    }
+                    if(recovery!=null)for(var entry:new ArrayList<>(owners.entrySet())) {
+                        if(c.assignment().contains(entry.getKey()) && c.paused().contains(entry.getKey()) && !pending.contains(entry.getKey())
+                                && operations.sourceRequest(entry.getValue()).isPresent()) {
+                            boolean progressed=recovery.one(c,metadata,entry.getValue(),processor,settings.expectedTopicId(),settings.partitions());
+                            owners.put(entry.getKey(),store.read(entry.getValue().key()).orElseThrow());
+                            if(progressed)break; // One operational phase per poll; other partitions continue normal consumption.
+                        }
                     }
                     refreshWaiting(c);
                     for(var r:records) {
@@ -122,6 +142,7 @@ public final class InboxConsumerLoop implements Runnable,AutoCloseable {
         var restored=store.restorePartition(key,metadata.range(c,p),settings.bootstrapMode().equals("from-origin"),settings.expectedTopicId(),settings.partitions());
         var owner=restored.partition(); owners.put(p,owner); safe.remove(p);
         if(owner.state().equals("OFFSET_GAP")) { metrics.counter("inbox.offset.gaps").increment(); return; }
+        if(owner.state().equals("RECOVERING")) {c.seek(p,owner.next());return;}
         c.seek(p,restored.seek());
         if(restored.restoreCommit()) { safe.put(p,owner.next()); commitCompleted(List.of(p)); }
         if(owner.state().equals("ACTIVE")) c.resume(List.of(p));

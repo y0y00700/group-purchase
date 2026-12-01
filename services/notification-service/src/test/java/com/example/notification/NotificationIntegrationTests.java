@@ -226,4 +226,21 @@ class NotificationIntegrationTests {
             assertFalse(com.example.notification.infrastructure.messaging.DeliveryFailure.classify(e).retryable());
         }
     }
+
+    @Test void operatorResumesUnknownDeliveryAfterActualEofAndPreservesOneOriginalReceipt() throws Exception {
+        var n=sample("BUYER_CANCELLED",null);accept(n);control(n.id(),Map.of("dropOnce",true));run();assertEquals("RETRY_WAIT",state(n.id()));
+        sql.update("UPDATE app.notification_deliveries SET state='SUSPENDED',error_code='VERIFICATION_INTERRUPTED' WHERE notification_id=? AND state='RETRY_WAIT'",n.id());
+        var before=sql.queryForMap("SELECT * FROM app.notification_deliveries WHERE notification_id=?",n.id());assertEquals("LOOKUP",before.get("next_action"));
+        var operations=new com.example.notification.operations.infrastructure.OperationsStore(sql,tm);
+        var command=new com.example.notification.operations.domain.RecoveryCommand(com.example.notification.operations.domain.RecoveryCommand.Action.RESUME_NOTIFICATION,
+            new com.example.notification.operations.domain.RecoveryCommand.Target("NOTIFICATION",n.id(),null,null,null,null,null,null,null,null),((Number)before.get("recovery_version")).longValue(),"CAUSE_FIXED","resume existing receipt lookup",null);
+        var accepted=operations.accept(UUID.randomUUID(),UUID.randomUUID().toString(),command);var execution=operations.claim(accepted.requestId(),UUID.randomUUID(),null).orElseThrow();assertTrue(operations.reserve(execution));operations.scheduleWork(execution);
+        var after=sql.queryForMap("SELECT * FROM app.notification_deliveries WHERE notification_id=?",n.id());
+        for(String field:List.of("next_action","attempts","first_failed_at"))assertEquals(before.get(field),after.get(field));
+        run();assertEquals("ACCEPTED",state(n.id()));
+        assertEquals(2,sql.queryForObject("SELECT count(*) FROM app.notification_delivery_attempts WHERE notification_id=?",Integer.class,n.id()));
+        assertEquals("LOOKUP",sql.queryForObject("SELECT action FROM app.notification_delivery_attempts WHERE notification_id=? ORDER BY number DESC LIMIT 1",String.class,n.id()));
+        var receipt=sql.queryForObject("SELECT receipt FROM app.notification_deliveries WHERE notification_id=?",String.class,n.id());
+        assertNotNull(receipt);assertThrows(com.example.notification.operations.domain.RecoveryCommand.Problem.class,()->operations.accept(UUID.randomUUID(),UUID.randomUUID().toString(),command));
+    }
 }

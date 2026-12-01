@@ -36,7 +36,7 @@ class OutboxIntegrationTests {
 
     static ConfigurableApplicationContext start(String... extra) {
         var args = new ArrayList<>(List.of("--spring.profiles.active=local", "--CONFIG_SERVER_URL=" + config.url(),
-                "--spring.cloud.config.enabled=true", "--eureka.client.enabled=false", "--server.port=0", "--app.outbox.enabled=false"));
+                "--spring.cloud.config.enabled=true", "--eureka.client.enabled=false", "--server.port=0", "--app.outbox.enabled=false", "--app.operations.worker-enabled=false"));
         args.addAll(List.of(extra));
         return db.configure(new SpringApplicationBuilder(GroupPurchaseApplication.class), "local").run(args.toArray(String[]::new));
     }
@@ -355,5 +355,19 @@ class OutboxIntegrationTests {
         long until=System.nanoTime()+Duration.ofSeconds(45).toNanos();
         while(!java.nio.file.Files.exists(marker) && process.isAlive() && System.nanoTime()<until) Thread.sleep(100);
         assertThat(java.nio.file.Files.exists(marker)).withFailMessage("Missing marker %s",marker).isTrue();
+    }
+
+    @Test void operatorReschedulesSuspendedOutboxPreservingEnvelopeStreamAndAttempts() {
+        var message=store(input(UUID.randomUUID()));var original=outbox.claim(Duration.ofSeconds(60)).orElseThrow();
+        assertThat(outbox.fail(original,false,"VERIFICATION_TRANSPORT",Duration.ZERO)).isTrue();
+        var before=sql.queryForMap("SELECT * FROM app.outbox_messages WHERE message_id=?",message.messageId());
+        var operations=app.getBean(com.example.grouppurchase.operations.infrastructure.OperationsStore.class);
+        var command=new com.example.grouppurchase.operations.domain.RecoveryCommand(com.example.grouppurchase.operations.domain.RecoveryCommand.Action.RESUME_OUTBOX,
+            new com.example.grouppurchase.operations.domain.RecoveryCommand.Target("OUTBOX",message.messageId(),null,null,null,null,null,null,null,null),((Number)before.get("recovery_version")).longValue(),"CAUSE_FIXED","transport corrected",null);
+        var accepted=operations.accept(UUID.randomUUID(),key(),command);var claim=operations.claim(accepted.requestId(),UUID.randomUUID(),null).orElseThrow();assertThat(operations.reserve(claim)).isTrue();operations.scheduleWork(claim);
+        var next=outbox.claim(Duration.ofSeconds(60)).orElseThrow();assertThat(next.messageId()).isEqualTo(original.messageId());assertThat(next.raw()).containsExactly(original.raw());assertThat(next.key()).isEqualTo(original.key());assertThat(next.sequence()).isEqualTo(original.sequence());
+        assertThat(count("outbox_delivery_attempts")).isEqualTo(2);assertThat(operations.request(accepted.requestId()).get("result_code")).isEqualTo("RETRY_SCHEDULED");
+        assertThat(outbox.complete(next,0,0)).isTrue();assertThat(status(message.messageId())).isEqualTo("PUBLISHED");
+        assertThatThrownBy(()->operations.accept(UUID.randomUUID(),key(),command)).isInstanceOf(com.example.grouppurchase.operations.domain.RecoveryCommand.Problem.class);
     }
 }

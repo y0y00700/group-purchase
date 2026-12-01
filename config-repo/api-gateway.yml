@@ -176,6 +176,33 @@ spring:
               predicates:
                 - UuidPath=/api/participations/{id}/cancel
                 - Method=POST
+            - id: operations-group-purchase
+              uri: lb://group-purchase
+              metadata:
+                auth-policy: protected
+                required-role: OPERATOR
+                operation-service: group-purchase
+              predicates:
+                - Path=/api/operations/group-purchase/**
+                - Method=GET,POST
+            - id: operations-payment
+              uri: lb://payment
+              metadata:
+                auth-policy: protected
+                required-role: OPERATOR
+                operation-service: payment
+              predicates:
+                - Path=/api/operations/payment/**
+                - Method=GET,POST
+            - id: operations-notification
+              uri: lb://notification
+              metadata:
+                auth-policy: protected
+                required-role: OPERATOR
+                operation-service: notification
+              predicates:
+                - Path=/api/operations/notification/**
+                - Method=GET,POST
           httpclient:
             connect-timeout: 1000
             response-timeout: 5s
