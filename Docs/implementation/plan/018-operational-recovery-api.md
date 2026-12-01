@@ -9,7 +9,7 @@
 - 목표: 각 서비스의 미완료·중단·소비 보류를 운영자가 조회하고, 원인 수정 후 같은 식별자로 복구하며 근거와 이력을 남긴다.
 - 출발점: 001~017 로컬 구현·관련 검증·핵심 사용자 작성/리뷰 완료. 018의 신규 핵심 6개도 사용자 작성·리뷰/관련 재검증을 마쳤다.
 - 사용자가 추천 구성과 A/B/C 전체 구현을 요청했다. 기준 구현·관련 검증·제품 대사와 여섯 사용자 작성/리뷰·관련 재검증을 마쳤다. 실제 검증 수준과 미실행 조합은 결과에 기록한다.
-- 착수 시 PR #18 병합·main/head CI 성공을 확인해 `origin/main`에서 `feat/operational-recovery-api`를 만들었다. 실제 SHA/Checks·검증 수준/예외·제품/원장 근거는 [018 결과](../018-operational-recovery-api.md#final-results)를 따른다. 사용자 작성 검증 후 PR을 요청받았다. 최종 PR/head/Checks는 인계를 따른다.
+- 착수 시 PR #18 병합·main/head CI 성공을 확인해 `origin/main`에서 `feat/operational-recovery-api`를 만들었다. 실제 SHA/Checks·검증 수준/예외·제품/원장 근거는 [018 결과](../018-operational-recovery-api.md#final-results)를 따른다. 사용자 작성 검증 후 PR #19을 생성했다. 최종 PR/head/Checks는 인계를 따른다.
 - 포함 A: 서비스별 조회, OPERATOR/세션/CSRF·내부 신뢰, 멱등 접수·감사 이력·복구 회차.
 - 포함 B: 현재 담당 소비자에 의한 실패 원본 재처리·무효 원본의 근거 있는 종결·정확한 한 원본 이후 재개.
 - 포함 C: 중단 Outbox·DLT 전송·PG 작업·Saga 정리·알림 전달의 재예약과 진행 조회.
