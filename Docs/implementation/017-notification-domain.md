@@ -232,4 +232,4 @@ foreach ($config in @($activation,$notification)) {
 
 ## PR 게시 기록
 
-사용자 작성·리뷰·새 검증과 문서 정리 후 `feat/notification-domain`을 main 대상으로 게시한다. PR 번호·최종 head/Checks는 [인계](../handoff.md)를 따른다. 게시 후 CI 완료 대기나 반복 조회는 하지 않는다.
+2026-12-01 `feat/notification-domain`을 main 대상으로 [PR #18](https://github.com/y0y00700/group-purchase/pull/18)을 생성했다. 구현 커밋은 `c09418897a2e1b4a62520a6e62a13290c6fcfa1e`이고 인계의 후속 커밋을 포함한 최신 head는 PR을 따른다. [Checks](https://github.com/y0y00700/group-purchase/pull/18/checks)의 원격 성공은 미확정이며, 게시 후 CI 완료 대기나 반복 조회는 하지 않는다.
