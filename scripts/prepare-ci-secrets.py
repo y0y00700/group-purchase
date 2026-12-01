@@ -9,7 +9,7 @@ def main():
     directory.mkdir(exist_ok=True)
     for filename in (
         "postgres_password", "member_password", "group_purchase_password", "payment_password",
-        "notification_password", "notification_mock_api_credential", "notification_mock_control_credential", "member_internal_credential", "group_purchase_internal_credential",
+        "notification_password", "payment_internal_credential", "notification_internal_credential", "notification_mock_api_credential", "notification_mock_control_credential", "member_internal_credential", "group_purchase_internal_credential",
         "pg_mock_postgres_password", "pg_mock_password", "pg_mock_api_credential", "pg_mock_control_credential",
     ):
         path = directory / filename

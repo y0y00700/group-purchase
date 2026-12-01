@@ -91,7 +91,7 @@ public final class GatewayIdentityInterceptor implements HandlerInterceptor {
 
     public record Identity(UUID memberId, List<String> roles) { }
 
-    public enum Role { BUYER, SELLER }
+    public enum Role { BUYER, SELLER, OPERATOR }
 
     @Target({ElementType.METHOD, ElementType.TYPE})
     @Retention(RetentionPolicy.RUNTIME)

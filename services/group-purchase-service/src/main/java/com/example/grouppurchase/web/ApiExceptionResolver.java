@@ -24,7 +24,7 @@ public class ApiExceptionResolver implements HandlerExceptionResolver, Ordered {
     public ModelAndView resolveException(HttpServletRequest request, HttpServletResponse response,
             Object handler, Exception failure) {
 
-        if (!request.getRequestURI().startsWith("/api/") || response.isCommitted()) return null;
+        if (!request.getRequestURI().startsWith("/api/") || request.getRequestURI().startsWith("/api/operations/") || response.isCommitted()) return null;
         int status = failure instanceof ErrorResponse error ? error.getStatusCode().value() : 500;
         String code = null;
         if (failure instanceof com.example.grouppurchase.saga.domain.SagaPolicy.SagaRejected rejected) {

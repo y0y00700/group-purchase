@@ -78,7 +78,7 @@ public class JdbcInbox implements InboxStore {
             if(gap) { gap(p,mismatch?"TOPIC_IDENTITY_CONFLICT":"OFFSET_RANGE_CONFLICT"); p=query(key,true).getFirst(); }
             boolean restore=range.committed()==null || range.committed()<range.beginning();
             long seek=restore ? p.next() : range.committed();
-            return new Restored(p,seek,restore && !p.state().equals("OFFSET_GAP"));
+            return new Restored(p,seek,restore && !p.state().equals("OFFSET_GAP") && !p.state().equals("RECOVERING"));
         });
     }
     public void gap(Partition owner,String reason) {
@@ -87,7 +87,7 @@ public class JdbcInbox implements InboxStore {
                 reason,owner.key().group(),owner.key().topic(),owner.key().partition());
     }
     public void eligible(Partition p, IncomingRecord r) {
-        if(p.state().equals("HALTED") || p.state().equals("OFFSET_GAP") || !p.due()) throw new PartitionHeld();
+        if(p.state().equals("HALTED") || p.state().equals("RECOVERING") || p.state().equals("OFFSET_GAP") || !p.due()) throw new PartitionHeld();
         if(!p.topicId().equals(r.topicId())) throw new MessageRejected("OFFSET_GAP");
         if(p.failedOffset()!=null && p.failedOffset()!=r.offset()) throw new MessageRejected("OFFSET_GAP");
     }
@@ -109,12 +109,12 @@ public class JdbcInbox implements InboxStore {
     public Attempt begin(Partition owner,IncomingRecord r,IncomingMessage m) {
         return transaction(() -> {
             var p=lock(owner);
-            if(p.state().equals("HALTED") || p.state().equals("OFFSET_GAP") || !p.due()) throw new PartitionHeld();
+            if(p.state().equals("HALTED") || p.state().equals("RECOVERING") || p.state().equals("OFFSET_GAP") || !p.due()) throw new PartitionHeld();
             sql.update("""
                     UPDATE app.inbox_attempts SET ended_at=clock_timestamp(),outcome='INTERRUPTED',error_code='PROCESS_INTERRUPTED'
-                    WHERE consumer_group=? AND topic_id=? AND partition=? AND offset_value=? AND phase='HANDLE' AND ended_at IS NULL
+                    WHERE consumer_group=? AND topic_id=? AND partition=? AND offset_value=? AND phase='HANDLE' AND operation_request_id IS NULL AND ended_at IS NULL
                     """,p.key().group(),r.topicId(),r.partition(),r.offset());
-            int count=sql.queryForObject("SELECT count(*) FROM app.inbox_attempts WHERE consumer_group=? AND topic_id=? AND partition=? AND offset_value=? AND phase='HANDLE' AND budget_charged",
+            int count=sql.queryForObject("SELECT count(*) FROM app.inbox_attempts WHERE consumer_group=? AND topic_id=? AND partition=? AND offset_value=? AND phase='HANDLE' AND operation_request_id IS NULL AND budget_charged",
                     Integer.class,p.key().group(),r.topicId(),r.partition(),r.offset());
             boolean done=completed(p.key().role(),r,m);
             if(count>=5 && !done) return new Attempt(null,count,false);
@@ -141,7 +141,7 @@ public class JdbcInbox implements InboxStore {
     public UUID fail(Partition owner,IncomingRecord r,IncomingMessage m,Attempt attempt,ConsumptionFailurePolicy.Decision d) {
         return transaction(() -> {
             var p=lock(owner);
-            if(p.state().equals("HALTED") || p.state().equals("OFFSET_GAP") || !p.due()) throw new PartitionHeld();
+            if(p.state().equals("HALTED") || p.state().equals("RECOVERING") || p.state().equals("OFFSET_GAP") || !p.due()) throw new PartitionHeld();
             boolean gap=d.code().equals("OFFSET_GAP") || r.offset()<p.next() || !p.topicId().equals(r.topicId());
             boolean halted=gap || ConsumptionFailurePolicy.halt(d,attempt.charged());
             UUID id=UUID.randomUUID();
@@ -166,6 +166,16 @@ public class JdbcInbox implements InboxStore {
     }
     public void commonFailure(Partition owner,Attempt attempt,String code) {
         transaction(() -> { lock(owner); finishAttempt(attempt.id(),"DB_UNAVAILABLE",code,false); return null; });
+    }
+    public Optional<Long> disposed(Partition owner,IncomingRecord r) {
+        return transaction(()->{
+            var p=lock(owner);
+            var rows=sql.queryForList("SELECT source_sha256 FROM app.inbox_source_dispositions WHERE consumer_group=? AND consumer_role=? AND topic_id=? AND partition=? AND offset_value=?",p.key().group(),p.key().role(),r.topicId(),r.partition(),r.offset());
+            if(rows.isEmpty())return Optional.empty();
+            if(!rows.getFirst().get("source_sha256").equals(InboxBytes.sourceFingerprint(r)))throw new MessageRejected("SOURCE_DIGEST_CONFLICT");
+            if(!p.state().equals("ACTIVE") || p.next()<=r.offset())throw new PartitionHeld();
+            return Optional.of(p.next());
+        });
     }
     public void checkDatabase() { sql.queryForObject("SELECT count(*) FROM app.inbox_partition_states WHERE false",Long.class); }
 }

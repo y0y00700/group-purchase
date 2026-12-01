@@ -11,6 +11,43 @@ permissions:
   contents: read
 
 jobs:
+  operations-smoke:
+    name: Isolated operational recovery API
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: group-purchase-018
+      COMPOSE_FILE: compose.yml:infrastructure/pg-mock/compose-verification.yml:infrastructure/notification-mock/compose-verification.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build product JARs and isolated recovery probes
+        run: bash ./gradlew :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
+      - name: Prepare isolated secrets and products
+        run: |
+          python3 scripts/prepare-ci-secrets.py
+          docker compose up --build --wait --wait-timeout 240
+      - name: Verify operator HTTP original recovery durable retries and ledgers
+        run: python3 scripts/check-operations.py --project group-purchase-018 --lifecycle
+      - name: Diagnostics
+        if: failure()
+        run: docker compose logs --no-color --tail=80
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: operational-recovery-evidence
+          path: .tmp/018-baseline/product
+      - name: Stop products preserving volumes
+        if: always()
+        run: docker compose down
+
   notification-smoke:
     name: Isolated notification product and recovery
     runs-on: ubuntu-latest

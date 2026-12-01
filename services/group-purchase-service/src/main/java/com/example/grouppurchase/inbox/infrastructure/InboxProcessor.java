@@ -20,6 +20,13 @@ public final class InboxProcessor {
 
     public Result process(JdbcInbox.Partition owner, IncomingRecord record) {
         if(TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Inbox entry must be outside transaction");
+        try {
+            var disposition=store.disposed(owner,record);
+            if(disposition.isPresent())return new Result(true,disposition.get(),"ACTIVE");
+        }catch(MessageRejected conflict) {
+            store.transaction(()->{store.gap(owner,conflict.code());return null;});
+            return new Result(false,store.read(owner.key()).orElseThrow().next(),"OFFSET_GAP");
+        }
         IncomingMessage message=null; RuntimeException invalid=null;
         try { message=decoder.decode(record); } catch(RuntimeException e) { invalid=e; }
         JdbcInbox.Attempt attempt;
@@ -49,6 +56,15 @@ public final class InboxProcessor {
                     .addKeyValue("errorCode",decision.code()).addKeyValue("state",p.state()).log("inbox_failure_persisted");
             return new Result(false,p.next(),p.state());
         }
+    }
+    /** Ambient operations transaction owns partition -> request -> cycle -> business writes. */
+    public void applyRecovery(JdbcInbox.Partition owner,IncomingRecord record,java.util.UUID request,java.util.UUID cycle) {
+        if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("Recovery requires transaction");
+        var p=store.lock(owner);
+        if(!p.state().equals("HALTED") || !java.util.Objects.equals(p.failedOffset(),record.offset()) || !p.topicId().equals(record.topicId()))throw new JdbcInbox.PartitionHeld();
+        var message=decoder.decode(record);
+        boolean fresh=store.register(p.key().role(),record,message);
+        if(fresh)decoder.handle(message);
     }
     private Result execute(JdbcInbox.Partition owner,IncomingRecord record,IncomingMessage message,JdbcInbox.Attempt attempt) {
         var result=store.transaction(() -> {

@@ -359,4 +359,29 @@ class PaymentIntegrationTests {
             }
         }
     }
+
+    @Test void operatorResumesApprovalAndRefundAfterRealResponseLossWithOriginalPgKeys() throws Exception {
+        UUID id=UUID.randomUUID(),refund=UUID.randomUUID();Path dir=Files.createTempDirectory("operations-payment-eof-");Path proof=dir.resolve("proxy.json");
+        var process=new ProcessBuilder(System.getProperty("os.name").startsWith("Windows")?"python":"python3",root.resolve("scripts/pg-mock-fault-proxy.py").toString(),"--backend","http://127.0.0.1:"+pgPort,"--port","0","--approval-id",id.toString(),"--refund-id",refund.toString(),"--diagnostics",proof.toString()).redirectErrorStream(true).redirectOutput(dir.resolve("proxy.log").toFile()).start();
+        var operations=new com.example.payment.operations.infrastructure.OperationsStore(sql,tm);
+        try{
+            await(()->Files.exists(proof));int port=json.readTree(Files.readAllBytes(proof)).path("port").intValue();var loss=new HttpPgGateway("http://127.0.0.1:"+port,api,1000,5000);
+            for(String kind:List.of("APPROVAL","REFUND")) {
+                UUID business=kind.equals("APPROVAL")?id:refund;accept(kind.equals("APPROVAL")?approval(id):refund(id,refund));
+                var claim=claim(business);var lost=loss.execute(claim);assertEquals("PG_TRANSPORT",lost.errorCode());assertTrue(store.save(claim,lost));
+                // Explicit isolated suspension after the actual unknown response. Immutable input and external_started stay intact.
+                sql.update("UPDATE app.payment_operations SET state='SUSPENDED',last_error_code='VERIFICATION_INTERRUPTED' WHERE business_id=? AND kind=? AND state='READY'",business,kind);
+                var before=sql.queryForMap("SELECT * FROM app.payment_operations WHERE business_id=? AND kind=?",business,kind);
+                var command=new com.example.payment.operations.domain.RecoveryCommand(com.example.payment.operations.domain.RecoveryCommand.Action.RESUME_PAYMENT,
+                    new com.example.payment.operations.domain.RecoveryCommand.Target("PAYMENT",business,null,null,null,null,null,null,null,kind),((Number)before.get("recovery_version")).longValue(),"CAUSE_FIXED","resume original PG lookup",null);
+                var accepted=operations.accept(UUID.randomUUID(),UUID.randomUUID().toString(),command);var execution=operations.claim(accepted.requestId(),UUID.randomUUID(),null).orElseThrow();assertTrue(operations.reserve(execution));operations.scheduleWork(execution);
+                var after=sql.queryForMap("SELECT * FROM app.payment_operations WHERE business_id=? AND kind=?",business,kind);
+                for(String field:List.of("pg_key","external_started","claim_count","retry_count","first_unresolved_at"))assertEquals(before.get(field),after.get(field));
+                assertEquals("RETRY_SCHEDULED",operations.request(accepted.requestId()).get("result_code"));
+                var next=claim(business);assertEquals("LOOKUP",next.action());assertTrue(store.save(next,loss.execute(next)));
+                assertEquals(kind.equals("APPROVAL")?1:2,ledger(id));
+            }
+            assertEquals(2,pgSql.queryForObject("SELECT sum(attempt)::int FROM pg_operation WHERE payment_attempt_id=?",Integer.class,id));
+        }finally{process.destroyForcibly();process.waitFor(10,TimeUnit.SECONDS);}
+    }
 }

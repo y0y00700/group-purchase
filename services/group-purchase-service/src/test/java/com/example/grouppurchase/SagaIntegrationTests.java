@@ -397,4 +397,21 @@ class SagaIntegrationTests {
             try(var paths=java.nio.file.Files.walk(dir)) { for(var path:paths.sorted(Comparator.reverseOrder()).toList())java.nio.file.Files.delete(path); }
         }
     }
+
+    @Test void D01_operatorReschedulesSameTaskAndCursorWithoutRepeatingNotifications() {
+        var s=seed(12);for(int i=0;i<10;i++)approve(request(s,i));
+        UUID task=sql.queryForObject("SELECT id FROM app.saga_tasks WHERE kind='CONFIRM'",UUID.class);UUID token=saga.claimTask(task);assertThat(saga.step(task,token)).isTrue();
+        // Simulate a durable worker suspension on this new task after its first committed cursor.
+        sql.update("UPDATE app.saga_executions SET outcome='SUSPENDED',error_code='VERIFICATION_INTERRUPTED',finished_at=clock_timestamp() WHERE claim_id=?",token);
+        sql.update("UPDATE app.saga_tasks SET state='SUSPENDED',claim_id=NULL,claim_until=NULL,last_error_code='VERIFICATION_INTERRUPTED' WHERE id=?",task);
+        var before=sql.queryForMap("SELECT * FROM app.saga_tasks WHERE id=?",task);assertThat(before.get("cursor_id")).isNotNull();
+        var operations=new com.example.grouppurchase.operations.infrastructure.OperationsStore(sql,tm);
+        var command=new com.example.grouppurchase.operations.domain.RecoveryCommand(com.example.grouppurchase.operations.domain.RecoveryCommand.Action.RESUME_SAGA,
+            new com.example.grouppurchase.operations.domain.RecoveryCommand.Target("SAGA",task,null,null,null,null,null,null,null,null),((Number)before.get("recovery_version")).longValue(),"CAUSE_FIXED","task code corrected",null);
+        var accepted=operations.accept(UUID.randomUUID(),key(),command);var execution=operations.claim(accepted.requestId(),UUID.randomUUID(),null).orElseThrow();assertThat(operations.reserve(execution)).isTrue();operations.scheduleWork(execution);
+        var scheduled=sql.queryForMap("SELECT * FROM app.saga_tasks WHERE id=?",task);
+        for(String field:List.of("id","group_purchase_id","round_id","kind","cursor_id","retry_count"))assertThat(scheduled.get(field)).isEqualTo(before.get(field));
+        UUID resumed=saga.claimTask(task);while(saga.step(task,resumed)){}
+        assertThat(value("saga_tasks","state",task)).isEqualTo("FINISHED");assertThat(integer("SELECT count(*) FROM app.saga_notifications WHERE notification_type='PURCHASE_CONFIRMED'")).isEqualTo(12);invariant(s);
+    }
 }

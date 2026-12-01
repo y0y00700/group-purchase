@@ -6,6 +6,10 @@ plugins {
 description = 'Goal-based group purchase'
 
 sourceSets {
+  operationsProbe {
+    compileClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+  }
   sagaProbe {
     java.srcDir rootProject.file('scripts/saga-crash-probe')
     compileClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
@@ -24,6 +28,28 @@ sourceSets {
     runtimeClasspath += sourceSets.main.output
   }
 }
+
+tasks.register('operationsProbeJar', org.springframework.boot.gradle.tasks.bundling.BootJar) {
+  dependsOn tasks.named('operationsProbeClasses')
+  archiveClassifier = 'operations-probe'
+  mainClass = 'com.example.operationsprobe.OperationsCrashProbe'
+  targetJavaVersion = JavaVersion.VERSION_21
+  classpath = sourceSets.operationsProbe.runtimeClasspath
+}
+tasks.named('test') {
+  dependsOn tasks.named('operationsProbeJar')
+  systemProperty 'test.operations-probe', tasks.named('operationsProbeJar').get().archiveFile.get().asFile.absolutePath
+  systemProperty 'test.root', rootProject.projectDir.absolutePath
+}
+tasks.register('verifyOperationsIsolation') {
+  dependsOn tasks.named('bootJar'), tasks.named('operationsProbeJar')
+  doLast {
+    assert zipTree(tasks.named('bootJar').get().archiveFile.get().asFile).matching {
+      include '**/operationsprobe/**', 'BOOT-INF/lib/junit-*', 'BOOT-INF/lib/testcontainers-*'
+    }.isEmpty()
+  }
+}
+tasks.named('check') { dependsOn tasks.named('verifyOperationsIsolation') }
 configurations {
   kafkaProbeImplementation.extendsFrom implementation
   kafkaProbeRuntimeOnly.extendsFrom runtimeOnly

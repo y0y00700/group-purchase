@@ -78,7 +78,7 @@ class InboxIntegrationTests {
         };
     }
     @Test void migrationAndProductDisabledAndMissingHandlersFailStartup() {
-        assertThat(sql.queryForObject("SELECT count(*) FROM app.flyway_schema_history WHERE success AND version IS NOT NULL",Long.class)).isEqualTo(6);
+        assertThat(sql.queryForObject("SELECT count(*) FROM app.flyway_schema_history WHERE success AND version IS NOT NULL",Long.class)).isEqualTo(8);
         assertThat(app.getBean(InboxConsumerLoop.class).status()).isEqualTo("DISABLED");
         assertThatThrownBy(()->new InboxConfiguration().inboxDecoder(
                 new InboxSettings(true,"localhost:9092","gp.payment.results.v1","test","test","from-origin","expected",3,1),List.of()))

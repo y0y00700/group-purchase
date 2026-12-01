@@ -29,6 +29,18 @@ public final class InboxBytes {
             return List.copyOf(result);
         } catch(IOException e) { throw new IllegalStateException(e); }
     }
+    /** Includes location, every ordered header, null bytes, timestamp/type and epoch. */
+    public static String sourceFingerprint(IncomingRecord r) {
+        try {
+            var bytes=new ByteArrayOutputStream();var out=new DataOutputStream(bytes);
+            write(out,r.topic().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            write(out,r.topicId().getBytes(java.nio.charset.StandardCharsets.UTF_8));out.writeInt(r.partition());out.writeLong(r.offset());
+            write(out,r.key());write(out,r.value());write(out,headers(r.headers()));out.writeLong(r.timestamp());
+            write(out,r.timestampType().getBytes(java.nio.charset.StandardCharsets.UTF_8));out.writeBoolean(r.leaderEpoch()!=null);
+            if(r.leaderEpoch()!=null)out.writeInt(r.leaderEpoch());
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()));
+        }catch(Exception e){throw new IllegalStateException(e);}
+    }
     private static void write(DataOutputStream out,byte[] b) throws IOException { out.writeInt(b==null ? -1 : b.length); if(b!=null) out.write(b); }
     private static byte[] read(DataInputStream in) throws IOException { int n=in.readInt(); return n<0 ? null : in.readNBytes(n); }
 }
