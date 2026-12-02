@@ -1,0 +1,231 @@
+{
+  "uid": "019-alerts",
+  "title": "019 Operations alert path",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "tags": [
+    "019"
+  ],
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "type": "query",
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "query": "label_values(up, environment)",
+        "refresh": 1,
+        "current": {
+          "text": "docker",
+          "value": "docker"
+        }
+      },
+      {
+        "name": "service",
+        "type": "query",
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "query": "label_values(up{environment=\"$environment\"}, service)",
+        "includeAll": true,
+        "allValue": ".*",
+        "refresh": 1,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Pending and firing",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ALERTS{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Prometheus owns rules. A stopped Prometheus cannot alert about itself; external host monitoring is outside 019.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Delivery failures",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(alertmanager_notification_requests_failed_total{integration=\"webhook\"}[5m])",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Failed delivery never means received. Independent receiver ledger is the durable evidence.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Receiver up",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{service=\"operations-alert-receiver\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Health is process only; authenticated metrics query checks SQLite access.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Physical receipts",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "operations_alert_receipts_total",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "HTTP receipts, including repeat/retry. Read /receipts with independent read credential; no real person delivery claimed.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Last receipt age",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - operations_alert_last_received_timestamp) and (operations_alert_last_received_timestamp > 0)",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Zero timestamp means never received. Repeat default 10m, group wait 30s, group interval 1m.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Logical state",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "operations_alert_logical",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "(fingerprint,startsAt) identity; firing/repeat/resolved. /alerts read endpoint retains current state across restart.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

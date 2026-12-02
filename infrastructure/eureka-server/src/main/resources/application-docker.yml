@@ -1,0 +1,3 @@
+spring:
+  config:
+    import: "optional:configtree:${DB_SECRET_DIR:/run/secrets/}"

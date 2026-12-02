@@ -17,13 +17,6 @@ public class PgConfiguration {
     @Bean RecoverPendingOperations recover(PgStore store,CompletePgOperation complete,PgTelemetry telemetry) {
         return new RecoverPendingOperations(store,complete,e->telemetry.failure("recovery_failed",e));
     }
-    @Bean Object pendingGauges(PgStore store,MeterRegistry registry) {
-        for(String status:java.util.List.of("PENDING","RETRYABLE_FAILURE"))
-            registry.gauge("pg.current",io.micrometer.core.instrument.Tags.of("status",status),store,s->safe(()->s.count(status)));
-        registry.gauge("pg.oldest.pending.seconds",store,s->safe(s::oldestPendingSeconds));
-        return new Object();
-    }
-    private static double safe(java.util.function.DoubleSupplier action) { try { return action.getAsDouble(); } catch(RuntimeException e) { return Double.NaN; } }
     @Bean InfoContributor identity(@Value("${app.configuration.environment}") String environment) {
         return builder->builder.withDetail("configuration",java.util.Map.of("service","pg-mock","environment",environment,"revision","014-v1"));
     }

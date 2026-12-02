@@ -21,14 +21,10 @@ public class NotificationConfiguration {
         };
         return new RunNotifications(store,timed,(c,o)->{
             String type=tools.jackson.databind.json.JsonMapper.builder().build().readTree(c.request()).get("notificationType").asString();
-            metrics.counter("notification.delivery.results","type",type,"channel","TEST_HTTP","state",o.state(),"code",o.code()==null?"NONE":o.code()).increment();
+            metrics.counter("notification.delivery.results","type",type,"channel","TEST_HTTP","state",o.state(),"cause",com.example.notification.observation.application.ObservationLabels.cause(o.code())).increment();
         });
     }
     @Bean(initMethod="start",destroyMethod="close") Worker notificationsWorker(Environment e,RunNotifications run,JdbcTemplate sql,MeterRegistry metrics) {
-        for(String state:java.util.List.of("READY","IN_FLIGHT","RETRY_WAIT","SUSPENDED","ACCEPTED","EXPIRED"))
-            metrics.gauge("notification.deliveries",java.util.List.of(io.micrometer.core.instrument.Tag.of("state",state)),sql,
-                db->{try{return db.queryForObject("SELECT count(*) FROM app.notification_deliveries WHERE state=?",Double.class,state);}catch(RuntimeException x){return Double.NaN;}});
-        metrics.gauge("notification.pending.oldest.seconds",sql,db->{try{return db.queryForObject("SELECT coalesce(extract(epoch FROM clock_timestamp()-min(n.created_at)),0) FROM app.notifications n JOIN app.notification_deliveries d ON d.notification_id=n.id WHERE d.state NOT IN ('ACCEPTED','EXPIRED')",Double.class);}catch(RuntimeException x){return Double.NaN;}});
         return new Worker(e.getProperty("app.delivery.enabled",Boolean.class,true),run);
     }
     public static final class Worker implements AutoCloseable,org.springframework.context.ApplicationListener<org.springframework.context.event.ContextClosedEvent> {

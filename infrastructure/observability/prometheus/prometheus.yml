@@ -1,0 +1,96 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 5s
+rule_files: ["rules.yml"]
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+scrape_configs:
+  - job_name: config-server
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_config_server
+    static_configs:
+      - targets: ["config-server:8888"]
+        labels: {service: config-server, environment: docker, target_type: app}
+  - job_name: eureka-server
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_eureka_server
+    static_configs:
+      - targets: ["eureka-server:8761"]
+        labels: {service: eureka-server, environment: docker, target_type: app}
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_api_gateway
+    static_configs:
+      - targets: ["api-gateway:9000"]
+        labels: {service: api-gateway, environment: docker, target_type: app}
+  - job_name: member
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_member
+    static_configs:
+      - targets: ["member-service:8081"]
+        labels: {service: member, environment: docker, target_type: app}
+  - job_name: group-purchase
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_group_purchase
+    static_configs:
+      - targets: ["group-purchase-service:8080"]
+        labels: {service: group-purchase, environment: docker, target_type: app}
+  - job_name: payment
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_payment
+    static_configs:
+      - targets: ["payment-service:8083"]
+        labels: {service: payment, environment: docker, target_type: app}
+  - job_name: notification
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_notification
+    static_configs:
+      - targets: ["notification-service:8084"]
+        labels: {service: notification, environment: docker, target_type: app}
+  - job_name: pg-mock
+    metrics_path: /actuator/prometheus
+    honor_labels: true
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/scrape_pg_mock
+    static_configs:
+      - targets: ["pg-mock:8082"]
+        labels: {service: pg-mock, environment: docker, target_type: app}
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: {service: prometheus, environment: docker}
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+        labels: {service: alertmanager, environment: docker}
+  - job_name: operations-alert-receiver
+    authorization:
+      credentials_file: /run/secrets/operations_alert_read_credential
+    static_configs:
+      - targets: ["operations-alert-receiver:8090"]
+        labels: {service: operations-alert-receiver, environment: docker}

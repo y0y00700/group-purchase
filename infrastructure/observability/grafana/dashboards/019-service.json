@@ -1,0 +1,351 @@
+{
+  "uid": "019-service",
+  "title": "019 Service health",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "tags": [
+    "019"
+  ],
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "type": "query",
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "query": "label_values(up, environment)",
+        "refresh": 1,
+        "current": {
+          "text": "docker",
+          "value": "docker"
+        }
+      },
+      {
+        "name": "service",
+        "type": "query",
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "query": "label_values(up{environment=\"$environment\"}, service)",
+        "includeAll": true,
+        "allValue": ".*",
+        "refresh": 1,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Target up",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "0 = scrape unavailable; 1 does not prove database or Kafka observation success.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Snapshot success",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "observation_snapshot_success{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "0 = last collection failed or not collected. Inspect last success and age.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Snapshot age",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - observation_snapshot_last_success_timestamp{environment=\"$environment\",service=~\"$service\"}) and on(environment,service,source) (observation_snapshot_last_success_timestamp > 0)",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": ">60s stale. Zero timestamp = never collected.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "HTTP requests by status",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "service:http_requests:rate5m{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "4xx business refusals and 5xx unexpected errors remain separate. Not the complete 020 error-rate assessment.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "HTTP p95",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "service:http_p95:seconds{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Server histogram 50/100/250/500ms,1/2/5s,+Inf. No traffic = N/A; no averaging quantiles.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "HTTP p99",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "service:http_p99:seconds{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Same recording rule used for service view; no samples = N/A.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "JVM heap",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "jvm_memory_used_bytes{area=\"heap\",environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Process memory, not durable work.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "GC pause",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(jvm_gc_pause_seconds_sum{environment=\"$environment\",service=~\"$service\"}[5m])",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "GC pause seconds per second.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Hikari active",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_active{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Business pool and isolated observation pool have different names.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Hikari pending",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_pending{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Threads waiting for pool checkout. Scrape callbacks perform no SQL.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

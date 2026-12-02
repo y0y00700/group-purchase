@@ -1,6 +1,8 @@
 spring:
   main:
     banner-mode: off
+  config:
+    import: "optional:configtree:${DB_SECRET_DIR:/run/secrets/}"
   application:
     name: config-server
   profiles:
@@ -34,7 +36,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,metrics
+        include: health,metrics,prometheus
   endpoint:
     health:
       show-details: never
@@ -48,6 +50,9 @@ management:
           include: readinessState,configurationRepository
 
   metrics:
+    distribution:
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s,5s
     tags:
       service: ${spring.application.name}
       environment: ${APP_ENVIRONMENT:local}

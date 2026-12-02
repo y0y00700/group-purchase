@@ -10,7 +10,7 @@ COPY infrastructure/pg-mock ./infrastructure/pg-mock
 COPY services/group-purchase-service ./services/group-purchase-service
 COPY services/member-service ./services/member-service
 COPY services/notification-service/build.gradle ./services/notification-service/build.gradle
-RUN bash ./gradlew :pg-mock:bootJar --no-daemon
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked bash ./gradlew :pg-mock:bootJar --no-daemon
 
 FROM eclipse-temurin:21-jre-jammy@sha256:1eac8b8fee11ca7d6725a48bc5d41992ed1561504ebae25490d2d062847e8269
 RUN apt-get update && apt-get install -y --no-install-recommends curl \

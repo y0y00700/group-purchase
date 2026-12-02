@@ -2,14 +2,17 @@
 
 갱신일 2026-12-02 KST
 
-- **001~018 로컬 구현·관련 검증·사용자 작성/리뷰 완료**, 완료 18/21·잔여 019~021 3개. 019~021 미착수.
-- 018 추천 구성·A/B/C와 핵심 6개 사용자 작성·묶음 리뷰·관련 재검증·임시 표식 정리를 마쳤다. 작성 대기 없음. 사용자가 작성한 실행 로직은 기준과 같아 유지했고 Step 5의 남은 임시 예외/학습 표식·들여쓰기만 정리했다.
-- [018 실제 결과/새 사용자 코드 검증](implementation/018-operational-recovery-api.md#final-results) · [여섯 최종 메서드](implementation/018-operational-recovery-api.md#guided-coding) · [PowerShell 직접 테스트](implementation/018-operational-recovery-api.md#manual-tests) · [HTTP 흐름](implementation/018-operational-recovery-api.md#http-request-flow) · [적용 설명](explanations/operational-recovery-api.md).
-- 사용자 코드 공동구매 HTTP 5·운영 26·실제 Kafka 프로세스 2·Outbox 1·Saga 1·Inbox 20, **55개 새 실행 실패/오류/skip 0**. 전체 패키징/제품-probe 격리도 성공. 제외/UP-TO-DATE와 기준 93+추가 공백 1개를 새 성공 수에 합치지 않는다.
-- 공동구매 제품 클래스 165개 `javap -c -p` 출력 동일, 제품 JAR 4개 SHA-256도 기준/Windows/Docker가 동일. 유효한 제품·결제/알림/Gateway 회귀를 재사용했다. 실제 실행·모사·미실행 복합 조합은 결과에 구분했다.
-- 새 전용 `group-purchase-018`에서 실제 Gateway/세 서비스·DB/Kafka 장애 뒤 같은 요청·원본 재처리·알림 LOOKUP/EOF 원장 1회·Windows 제품 JVM 4개·Compose 전체 down/up 성공. 종료 후 018 named volume 4개 유지, 017 스택/기존 4개 볼륨/44 receipt·PG 10건은 건드리지 않았다.
-- 사용자 원본/patch/status·새 XML/로그/최종 소스·제품 해시·실행 bytecode·전용 제품 대사는 `.tmp/018-user-review/9fae3a7723084ae8b1b66f3a2414384d/`. 기준은 `.tmp/018-baseline/`, 착수 전 자료/volume 백업은 `.tmp/018-preexisting/`에 보존. Git 제외 정책 유지.
-- 브랜치 `feat/operational-recovery-api`, 기준 main `b5f35876cbbbb912f1e3c616807966c69ffd0daf`. PR 작업 전 [PR #18](https://github.com/y0y00700/group-purchase/pull/18) merged·[main CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46608718045)·[이전 PR head CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46604175181)을 다시 확인했다. 새 구현의 원격 성공을 뜻하지 않는다.
-- 2026-12-01 [PR #19](https://github.com/y0y00700/group-purchase/pull/19) head `b5b6781569e19523053dbd2ec7856455009266cb`의 [CI 46658328695](https://github.com/y0y00700/group-purchase/actions/runs/46658328695)를 사용자 실패 확인 요청으로 조회했다. Build and test·operational recovery 2개 실패, Compose/알림/Saga 3개 성공. [원인/수정 지점](implementation/018-operational-recovery-api.md#ci-diagnosis): 미지원 역할 fixture에 OPERATOR 잔존, operations-smoke의 runner 결제 제품 bootJar 빌드 누락. artifact는 `.tmp/018-ci-diagnosis/46658328695/evidence.zip`. 원인 확인만 했으며 코드/설정 수정·빌드·재실행·push 없음.
-- 2026-12-02 사용자 push 요청으로 테스트 미지원 역할을 UNSUPPORTED_ROLE로 변경하고 operations-smoke에 payment bootJar를 추가했다. Gateway **20개 새 테스트 통과·실패/오류/skip 0**, 수정한 CI 제품/probe 빌드와 격리 **30개 작업 새 실행 성공**, 제품 JAR 5개/결제 제품·probe 별도 존재 확인. [명령/근거/한계](implementation/018-operational-recovery-api.md#ci-diagnosis), `.tmp/018-ci-fix-20261202/`. 제품 코드 변경·Compose lifecycle 재실행 없음. 최신 main `b5f3587`의 네 Checks 성공도 착수 때 재확인했다.
-- 수정 커밋의 최종 head와 [Checks](https://github.com/y0y00700/group-purchase/pull/19/checks)는 PR을 따른다. 새 원격 성공은 아직 미확정이며 push 후 당시 상태만 한 번 안내하고 CI 완료 대기/반복 조회하지 않는다. 이후 별도 요청으로 019 계획을 진행하며 [잔여 범위](implementation/plan/roadmap.md#mvp-status)를 유지한다.
+- **001~019 로컬 구현 완료, 완료 19/21·잔여 020~021 2개**다. 다음은 020 전체 검증 계획이며 미착수다.
+- [019 최종 결과·PowerShell 직접 테스트·HTTP 흐름](implementation/019-observability-environment.md) · [확정 계획](implementation/plan/019-observability-environment.md#execution-summary) · [로컬 적용 설명](explanations/observability-environment.md).
+- 브랜치 `feat/observability-environment`, 기준 main `6631a06f2120d932e6f0287e521444f9aecd6334`. 기존 미커밋 연결 문서·신규 계획을 보존했다. [019 PR #20](https://github.com/y0y00700/group-purchase/pull/20), 구현 커밋 `3d542ea`다. 후속 문서/CI 보완을 포함한 최종 head는 PR에서 확인한다. [Checks](https://github.com/y0y00700/group-purchase/pull/20/checks)의 push 직후 상태는 완료 응답에 안내하며 새 원격 성공을 미리 단정하지 않는다.
+- 착수/재개 조회: [018 PR #19](https://github.com/y0y00700/group-purchase/pull/19) merged, 최종 head `390d3ba` Checks 5개 성공. 병합 main은 4개 성공/알림 1개 의존성 해석 실패이며 main은 재개 fetch에서도 같았다.
+- 사용자 Java 다섯 본문은 실행 코드를 보존해 묶음 리뷰했다. 수신기는 사용자 위임에 따라 활성 구현을 확인·완성했다. 중복 참고·호출·입력 표식·임시 예외는 전부 정리했다.
+- 사용자 작성 후 새 실행: Java 39개·수신기 HTTP/SQLite 8개·규칙 16개·Compose/Prometheus/Alertmanager config·제품/probe 패키징 및 격리 성공. 다섯 Java 실행 바이트코드와 Python AST가 검증된 기준과 같아 전체 355개 및 실제 장기 장애/복구 근거를 재사용한다. 현재 소스로 전체 build/장기 lifecycle을 새로 처음부터 실행했다고 주장하지 않는다.
+- 실제 019의 8 target/인가·제품·DB/offset·동일 결제 ID 복구·Kafka/DB/수신기 장애·기본 10m repeat(659.97초)·억제/resolved·HALTED/DLT/018 종결·lag 12→0·Windows JAR 실제 Prometheus 수집·독립 기동/전체 재시작·저장 보존은 결과가 근거와 한계를 관리한다.
+- 최종 이미지 재빌드·별도 019 전체 기동 뒤 8 target/인가 경계·대시보드 3개·DB snapshot 4개·실제 알림 oldest 별칭을 새 확인했다. 019 스택은 `down`으로 종료했고 기존 017/018 및 019 볼륨 16개는 유지한다.
+- CI 관측 job은 무효 원본을 생성할 notification probe JAR도 명시적으로 빌드한다. 원격 CI 성공·Linux host-gateway 검증은 아직 완료로 표시하지 않는다. GitHub 연결 도구의 PR 쓰기 권한 403으로 인증된 gh CLI를 사용해 PR을 생성했다.
+- 2026-12-02 사용자 CI 확인/조치 요청: head `1aa78df`의 [실행 46891134068](https://github.com/y0y00700/group-purchase/actions/runs/46891134068)에서 Saga plugin 다운로드 HTTP 429와 알림 대조의 늦은 Inbox 행 경합을 수정했다. [CI 원인/변경·새 검증·직접 확인](implementation/019-observability-environment.md#ci-fix). 테스트/제품 실패는 재시도하지 않으며 사용자 제품 코드는 유지한다.
+- CI 보완 새 근거: Linux 회귀 12개 성공·원본 audit의 KeyError 재현·실행기를 통한 Saga 제품/probe 빌드 성공(14개 UP-TO-DATE). 별도 `group-purchase-017-ci-fix-20261202`에서 정상 결제/네 안내·추가 취소 3회 대조, 최종 생산/내부/SQLite 31건 일치. `.tmp/019-ci-fix-20261202/`에 보존한다. 전체 Java/장기 lifecycle의 새 실행이나 수정 후 원격 성공으로 해석하지 않는다.
+- 보완 검증의 전용 스택은 `down`으로 종료했다. 기존 named volume 32개(017~019의 16개 포함)·새 전용 4개와 이전 익명 볼륨을 모두 보존했다. 최신 수정의 원격 상태는 PR/최종 응답을 따른다.
+- `.tmp/019-baseline/`에 기준 원문/해시·전체 실행·DB/PG/SQLite/offset·저장 근거, `.tmp/019-user-review/`에 사용자 원문·동등성·새 테스트/패키징 근거가 있다. 기존 017/018 named volume 8개와 별도 019 볼륨을 보존한다. 이전 `.tmp/`·Git 제외 정책도 유지한다.
+- PR/push 후에는 최종 head/Checks와 당시 상태만 안내하고 CI 완료 대기·반복 조회하지 않는다.

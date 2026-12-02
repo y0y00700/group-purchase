@@ -11,8 +11,6 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods=false)
 public class OperationsConfiguration {
     @Bean org.springframework.boot.actuate.info.InfoContributor operationsInfo(OperationsStore store,io.micrometer.core.instrument.MeterRegistry metrics) {
-        for(String status:java.util.List.of("QUEUED","RUNNING","RETRY_WAIT","WAITING_DEPENDENCY","SUSPENDED"))
-            metrics.gauge("operations.requests",io.micrometer.core.instrument.Tags.of("status",status),store,s->s.statusCount(status));
         return builder->builder.withDetail("operations",java.util.Map.of("service",OperationsStore.SERVICE,"leaseSeconds",60,"failureLimit",5,"takeoverLimit",5,"runnableLimitSeconds",600));
     }
     @Bean RecoverPartition recoverPartition(OperationsStore store,InboxConsumerLoop loop) {

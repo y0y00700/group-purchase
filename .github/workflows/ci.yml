@@ -11,6 +11,52 @@ permissions:
   contents: read
 
 jobs:
+  observability-smoke:
+    name: Isolated observability and independent operations alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      COMPOSE_PROJECT_NAME: group-purchase-019
+      COMPOSE_FILE: compose.yml:infrastructure/pg-mock/compose-verification.yml:infrastructure/notification-mock/compose-verification.yml:infrastructure/observability/compose-verification.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build products and Kafka audit tool
+        run: python3 scripts/ci-gradle.py bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar --no-daemon
+      - name: Receiver HTTP and SQLite contracts
+        run: python3 -m unittest discover -s infrastructure/operations-alert-receiver -p test_receiver.py -v
+      - name: Prepare isolated credentials and validate definitions
+        run: |
+          python3 scripts/prepare-ci-secrets.py
+          docker compose config --quiet
+          docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+          docker compose run --rm --no-deps --entrypoint promtool prometheus test rules /etc/prometheus/rule-tests.yml
+          docker compose run --rm --no-deps --entrypoint amtool alertmanager check-config /etc/alertmanager/alertmanager.yml
+      - name: Start products with fully isolated ports
+        run: docker compose --parallel 2 up --build --wait --wait-timeout 300
+      - name: Actual Kafka DB webhook repeat recovery and persistent volumes
+        run: python3 scripts/check-observability.py --project group-purchase-019 --lifecycle
+      - name: Diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=100
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: observability-evidence
+          path: .tmp/019-baseline
+      - name: Stop isolated stack preserving volumes
+        if: always()
+        run: docker compose down
+
   operations-smoke:
     name: Isolated operational recovery API
     runs-on: ubuntu-latest
@@ -29,7 +75,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Build product JARs and isolated recovery probes
-        run: bash ./gradlew :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
+        run: python3 scripts/ci-gradle.py :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
       - name: Prepare isolated secrets and products
         run: |
           python3 scripts/prepare-ci-secrets.py
@@ -66,7 +112,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Build product and isolated probes
-        run: bash ./gradlew :member-service:bootJar :group-purchase-service:bootJar :payment-service:paymentProbeJar :notification-service:check --no-daemon
+        run: python3 scripts/ci-gradle.py :member-service:bootJar :group-purchase-service:bootJar :payment-service:paymentProbeJar :notification-service:check --no-daemon
       - name: SQLite contract including real busy and COMMIT failure
         run: python3 -m unittest discover -s infrastructure/notification-mock -p test_receiver.py -v
       - name: Prepare job credentials and start products
@@ -110,8 +156,11 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: CI infrastructure failure and notification audit regression contracts
+        run: python3 -m unittest discover -s scripts -p 'test_ci_*.py' -v
+
       - name: Build and test with notification receiver
-        run: bash ./gradlew build --no-daemon
+        run: python3 scripts/ci-gradle.py build --no-daemon
 
   saga-smoke:
     name: Isolated Saga product flows
@@ -130,7 +179,7 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: Build product and audit tool JARs
-        run: bash ./gradlew :member-service:bootJar :group-purchase-service:bootJar :payment-service:bootJar :payment-service:paymentProbeJar --no-daemon
+        run: python3 scripts/ci-gradle.py :member-service:bootJar :group-purchase-service:bootJar :payment-service:bootJar :payment-service:paymentProbeJar --no-daemon
       - name: Prepare job-local secrets
         run: python3 scripts/prepare-ci-secrets.py
       - name: Start isolated product stack
@@ -174,7 +223,7 @@ jobs:
           cache: gradle
 
       - name: Build member product JAR and Kafka verification JAR
-        run: bash ./gradlew :payment-service:bootJar :payment-service:paymentProbeJar :pg-mock:bootJar :member-service:bootJar :group-purchase-service:bootJar :group-purchase-service:kafkaProbeJar :group-purchase-service:outboxProbeJar :group-purchase-service:inboxProbeJar --no-daemon
+        run: python3 scripts/ci-gradle.py :payment-service:bootJar :payment-service:paymentProbeJar :pg-mock:bootJar :member-service:bootJar :group-purchase-service:bootJar :group-purchase-service:kafkaProbeJar :group-purchase-service:outboxProbeJar :group-purchase-service:inboxProbeJar --no-daemon
 
       - name: Prepare job-local secrets
         run: python3 scripts/prepare-ci-secrets.py

@@ -4,8 +4,9 @@
 
 | 구분 | 문서 | 상태 |
 |---|---|---|
-| 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~018 로컬 구현·관련 검증·사용자 작성/리뷰 완료 |
-| 현재 구현 | [018 계획](plan/018-operational-recovery-api.md#execution-summary) · [결과·핵심 6개·직접 테스트](018-operational-recovery-api.md) | 추천 구성·A/B/C 로컬 구현. **핵심 6개 사용자 작성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. 새 공동구매 55개와 별도 018 제품 검증 성공; 재사용/미실행 조합은 결과 참고 |
+| 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~019 로컬 구현·관련 검증·사용자 작성/리뷰 완료 |
+| 완료 구현 | [019 관측 환경 계획](plan/019-observability-environment.md#execution-summary) | **A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. [실제 구현·검증·직접 테스트](019-observability-environment.md) 참고 |
+| 완료 구현 | [018 계획](plan/018-operational-recovery-api.md#execution-summary) · [결과·핵심 6개·직접 테스트](018-operational-recovery-api.md) | 추천 구성·A/B/C 로컬 구현. **핵심 6개 사용자 작성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. 새 공동구매 55개와 별도 018 제품 검증 성공; 재사용/미실행 조합은 결과 참고. PR #19 병합 확인, 최신 원격 상태는 인계 참고 |
 | 완료 구현 | [017 알림 계획](plan/017-notification-domain.md#execution-summary) · [결과·핵심 6개·직접 테스트](017-notification-domain.md) | 핵심 6개 사용자 작성·묶음 리뷰·관련 재검증·임시 표식 정리 완료. 사용자 Java 23·SQLite 6 새 실행, 동일 제품의 기존 16묶음/37 receipt 근거 재사용 |
 | 완료 구현 | [016 공동구매 Saga](plan/016-group-purchase-saga.md#execution-summary) · [결과·직접 작성·테스트](016-group-purchase-saga.md) | A/B/C 전체·핵심 6개 사용자 작성·묶음 리뷰/재검증·임시 표식 정리 완료. 유효 218개 중 사용자 코드 38개 새 실행 |
 | 완료 계획 | [015 결제 도메인](plan/015-payment-domain.md#execution-summary) | 핵심 6개 사용자 작성·묶음 리뷰·재검증·임시 표식 정리 완료 |
