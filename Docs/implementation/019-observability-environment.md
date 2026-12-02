@@ -2,6 +2,45 @@
 
 갱신일 2026-12-02 KST · **A/B/C 구현·검증·사용자 작성 후 묶음 리뷰·관련 재검증·임시 표식 정리 완료**. [확정 계획](plan/019-observability-environment.md#execution-summary)을 적용했다. Java 다섯 본문은 사용자 작성을 보존했고, Python 수신기는 사용자 위임에 따라 AI가 확인·완성했다. [PR #20](https://github.com/y0y00700/group-purchase/pull/20)을 게시했다. 최신 head/[Checks](https://github.com/y0y00700/group-purchase/pull/20/checks)는 [인계](../handoff.md) 및 게시 시점 응답을 따른다.
 
+<a id="ci-fix"></a>
+
+## 2026-12-02 CI 실패 확인·수정
+
+사용자의 CI 확인·조치 요청으로 [실행 46891134068](https://github.com/y0y00700/group-purchase/actions/runs/46891134068)을 확인했다. 대상 PR head는 `1aa78df30c17f0fd20ecb8a7bafc3df9451646ec`, CI의 임시 merge head는 `4383f03ac640f30620aa3d142ae6dd53c2c7ff0c`다. 당시 Build and test·운영 복구·Images/Compose 세 검사는 성공했고 아래 두 검사에 실패가 있었다. 관측 lifecycle 검사는 조회 당시 진행 중이었다.
+
+| 실패 | 확인한 원인·수정 |
+|---|---|
+| [Saga 제품 빌드](https://github.com/y0y00700/group-purchase/actions/runs/46891134068/job/143495239268) | root plugin classpath 해석 중 Boot buildpack/loader·Commons Compress·Spring Core의 Maven Central 다운로드가 HTTP 429로 거절됐다. Gradle task 실행 전이므로 업무 테스트 실패와 구분한다. [CI Gradle 실행기](../../scripts/ci-gradle.py)를 추가해 해당 classpath 실패와 429가 함께 있고 task가 하나도 시작하지 않았을 때만 30초/60초 후 최대 2회 재시도한다. 그 뒤에도 실패하면 원래 실패 코드로 종료한다. |
+| [알림 원장 대조](https://github.com/y0y00700/group-purchase/actions/runs/46891134068/job/143495239209) | 기존 `settled()` 확인 뒤 내부 DB를 다시 읽어 새 READY 행이 끼면 아직 없는 외부 receipt를 바로 조회해 `KeyError`가 발생할 수 있었다. [알림 검사](../../scripts/check-notification.py)는 생산 이력·내부 DB·외부 원장을 한 번씩 읽은 같은 관측값으로 완료 조건과 대조를 수행한다. 만료 후에는 생산 task 완료도 먼저 확인한다. |
+
+알림 검사는 세 ID 집합·전체 완료 상태가 일치해야 통과한다. 지문·receipt·상태·중복 검사는 그대로 엄격하게 검사하며 누락/추가 원장이 계속 남으면 150초 상한 뒤 실패한다. 실패 시 마지막 생산 ID·내부/외부 행을 `notification-audit-pending.json`에 보존한다. Kafka offset reset·원장 삭제·제품 로직 우회는 없다.
+
+CI의 여섯 Gradle 명령을 공통 실행기로 연결하고, build-test에는 [다운로드 실패 회귀](../../scripts/test_ci_gradle.py)와 [알림 대조 경합 회귀](../../scripts/test_ci_notification_audit.py)를 추가했다. 컴파일/테스트/제품 실패나 task 실행 후의 429는 재시도하지 않는다. 의존성 버전·저장소와 사용자 작성 제품 코드는 변경하지 않았다. Gradle의 plugin 저장소와 업무 의존성 저장소는 [공식 문서](https://docs.gradle.org/current/userguide/declaring_repositories_basics.html#sec:plugin_repositories)처럼 별도 경계이며, 이번 문제는 plugin 경로가 내려받는 실제 Maven Central 응답의 429였다.
+
+### 새 검증·재사용·한계
+
+- Windows 회귀 11개 성공 후 실제 bash subprocess 사례를 추가했다. Linux Python 3.13 컨테이너에서 **회귀 12개 모두 성공**했다. 실제 자식 프로세스의 첫 설정 실패→재시도→성공, 최대 한도, task 시작/제품 실패 비재시도, 늦은 Inbox 행, 미소비 생산 이력·영구 추가 원장·지문 불일치·중복 거절을 포함한다.
+- 집중 경합 회귀를 수정 전 `HEAD`의 audit에 적용하면 동일한 `KeyError`가 재현되고 수정한 audit는 통과한다. CI에 저장된 문제 행의 전체 DB snapshot을 복원한 재생 검증과는 구분한다.
+- 실제 실패 Saga 로그를 실행기의 429 분류 조건과 대조했다. Windows Git Bash/Java 21에서 실행기를 통해 동일한 Saga 제품/probe 빌드 명령도 성공했다. **14개 Gradle 작업은 UP-TO-DATE**이며 새 Java 테스트 성공 수로 합치지 않는다.
+- 새 `group-purchase-017-ci-fix-20261202`·전체 포트 override에서 실제 Gateway/세션/CSRF·Kafka·PG 결제 성사·취소/만료를 실행했다. 기존에 실패한 네 안내 종류의 정상 대조와 새 취소 도착 중 대조 3회를 모두 통과했다. 최종 **알림 31건=SQLite receipt 31건**이며 PAYMENT_OPENED 12·PURCHASE_CONFIRMED 12·BUYER_CANCELLED 4·PURCHASE_EXPIRED 3건이다. 생산 ID 집합·내부/외부 상태·원문 지문·receipt를 실제 비교했다. 런처·실행 기록·원장 대조는 `.tmp/019-ci-fix-20261202/product/`와 `notification-product.log`에 남긴다.
+- 종료 시 새 전용 스택만 `down`했다. 착수 전 named volume 32개(017/018/019의 16개 포함)와 새 전용 named volume 4개를 모두 보존했고, 기존 익명 볼륨도 삭제하지 않았다. `volume-preservation.json`에 전후 목록 대조를 남긴다.
+- CI의 여섯 Gradle 단계 연결·회귀 명령·diff 형식을 확인했다. 이번 변경에서 전체 Java build/기존 장기 lifecycle을 다시 실행한 것으로 표시하지 않는다. 공용 저장소의 실제 요청 제한을 로컬에서 재발시킨 것은 아니며 재시도는 Linux 자식 프로세스의 통제 응답으로 검증했다.
+- 실패 job 원문·수정 전 재현·Linux 회귀·Gradle 로그와 전용 제품 검증 자료는 `.tmp/019-ci-fix-20261202/`에 보존한다. 최신 수정의 원격 성공은 새 Checks가 소유하며 push 후 완료를 대기/반복 조회하지 않는다.
+
+### 직접 확인
+
+작업 디렉터리는 저장소 루트다. 빠른 회귀에는 Python 3.13이 필요하고 Docker Desktop을 사용하면 Linux의 실제 bash subprocess 사례도 실행할 수 있다. 아래 두 명령을 이번 로컬 검증에서 확인했다. 일반 Windows 실행은 POSIX 전용 한 건을 skip하며 Linux 실행은 12개 모두 성공해야 한다.
+
+```powershell
+Set-Location 'C:\Users\권민혁\Desktop\공부\개인프로젝트\group-purchase'
+python -m unittest discover -s scripts -p 'test_ci_*.py' -v
+if ($LASTEXITCODE -ne 0) { throw 'CI regression failed' }
+docker run --rm --mount "type=bind,source=$((Get-Location).Path),target=/workspace,readonly" --workdir /workspace --env PYTHONDONTWRITEBYTECODE=1 python:3.13-slim python -m unittest discover -s scripts -p 'test_ci_*.py' -v
+if ($LASTEXITCODE -ne 0) { throw 'Linux CI regression failed' }
+```
+
+회귀의 fingerprint 불일치·중복·누락 사례는 테스트가 예상한 실패를 확인하므로 테스트 전체는 성공한다. 임시 파일은 테스트가 정리하고 `docker run --rm` 컨테이너도 종료된다. 기존 업무 데이터/볼륨은 이 빠른 검사에서 접근하지 않는다. 전체 제품·장애 재현은 [017 직접 테스트](017-notification-domain.md#manual-tests)의 별도 프로젝트·준비/종료 절차를 따른다. 그 전체 절차를 이번 수정에서 새로 모두 실행한 것은 아니다.
+
 ## 기준과 보존
 
 - `feat/observability-environment`, 기준 main `6631a06f2120d932e6f0287e521444f9aecd6334`. 착수 때 fetch 및 [PR #19](https://github.com/y0y00700/group-purchase/pull/19) 병합을 확인했다.

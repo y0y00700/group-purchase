@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Build products and Kafka audit tool
-        run: bash ./gradlew bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar --no-daemon
+        run: python3 scripts/ci-gradle.py bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar --no-daemon
       - name: Receiver HTTP and SQLite contracts
         run: python3 -m unittest discover -s infrastructure/operations-alert-receiver -p test_receiver.py -v
       - name: Prepare isolated credentials and validate definitions
@@ -75,7 +75,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Build product JARs and isolated recovery probes
-        run: bash ./gradlew :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
+        run: python3 scripts/ci-gradle.py :member-service:bootJar :api-gateway:bootJar :group-purchase-service:bootJar :group-purchase-service:verifyOperationsIsolation :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar :notification-service:bootJar --no-daemon
       - name: Prepare isolated secrets and products
         run: |
           python3 scripts/prepare-ci-secrets.py
@@ -112,7 +112,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Build product and isolated probes
-        run: bash ./gradlew :member-service:bootJar :group-purchase-service:bootJar :payment-service:paymentProbeJar :notification-service:check --no-daemon
+        run: python3 scripts/ci-gradle.py :member-service:bootJar :group-purchase-service:bootJar :payment-service:paymentProbeJar :notification-service:check --no-daemon
       - name: SQLite contract including real busy and COMMIT failure
         run: python3 -m unittest discover -s infrastructure/notification-mock -p test_receiver.py -v
       - name: Prepare job credentials and start products
@@ -156,8 +156,11 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: CI infrastructure failure and notification audit regression contracts
+        run: python3 -m unittest discover -s scripts -p 'test_ci_*.py' -v
+
       - name: Build and test with notification receiver
-        run: bash ./gradlew build --no-daemon
+        run: python3 scripts/ci-gradle.py build --no-daemon
 
   saga-smoke:
     name: Isolated Saga product flows
@@ -176,7 +179,7 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: Build product and audit tool JARs
-        run: bash ./gradlew :member-service:bootJar :group-purchase-service:bootJar :payment-service:bootJar :payment-service:paymentProbeJar --no-daemon
+        run: python3 scripts/ci-gradle.py :member-service:bootJar :group-purchase-service:bootJar :payment-service:bootJar :payment-service:paymentProbeJar --no-daemon
       - name: Prepare job-local secrets
         run: python3 scripts/prepare-ci-secrets.py
       - name: Start isolated product stack
@@ -220,7 +223,7 @@ jobs:
           cache: gradle
 
       - name: Build member product JAR and Kafka verification JAR
-        run: bash ./gradlew :payment-service:bootJar :payment-service:paymentProbeJar :pg-mock:bootJar :member-service:bootJar :group-purchase-service:bootJar :group-purchase-service:kafkaProbeJar :group-purchase-service:outboxProbeJar :group-purchase-service:inboxProbeJar --no-daemon
+        run: python3 scripts/ci-gradle.py :payment-service:bootJar :payment-service:paymentProbeJar :pg-mock:bootJar :member-service:bootJar :group-purchase-service:bootJar :group-purchase-service:kafkaProbeJar :group-purchase-service:outboxProbeJar :group-purchase-service:inboxProbeJar --no-daemon
 
       - name: Prepare job-local secrets
         run: python3 scripts/prepare-ci-secrets.py

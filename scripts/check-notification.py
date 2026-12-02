@@ -58,20 +58,34 @@ class Verification(saga.Verification):
             'refunds': self.rows('SELECT id,refunded_at FROM app.saga_refunds ORDER BY id'),
         }
 
-    def settled(self):
-        rows = self.notification_rows()
-        return rows and all(r['state'] in ('ACCEPTED', 'EXPIRED') for r in rows)
-
     def audit(self, label):
-        wait(self.settled, seconds=150, label=label)
-        internal, external = self.notification_rows(), self.ledger()
-        by_id = {r['notification_id']: r for r in external}
-        for r in internal:
-            ledger = by_id[r['id']]
-            assert r['state'] == ledger['state']
-            assert hashlib.sha256(base64.b64decode(r['request'])).hexdigest() == ledger['fingerprint']
-            assert json.loads(r['receipt']) == json.loads(ledger['receipt'])
-        assert len(internal) == len(external) == len(by_id)
+        last = {}
+
+        def reconciled():
+            # Producers, Inbox and HTTP delivery advance independently. Validate the
+            # same observations that passed the readiness check, without rereading.
+            produced = {r['id'] for r in self.rows('SELECT id FROM app.saga_notifications')}
+            internal, external = self.notification_rows(), self.ledger()
+            last.update(produced=sorted(produced), internal=internal, external=external)
+            by_id = {r['notification_id']: r for r in external}
+            assert len(external) == len(by_id), 'Duplicate receiver notification IDs'
+            assert len(internal) == len({r['id'] for r in internal}), 'Duplicate internal notification IDs'
+            if not internal or any(r['state'] not in ('ACCEPTED', 'EXPIRED') for r in internal):
+                return None
+            if produced != {r['id'] for r in internal} or produced != set(by_id):
+                return None
+            for r in internal:
+                ledger = by_id[r['id']]
+                assert r['state'] == ledger['state']
+                assert hashlib.sha256(base64.b64decode(r['request'])).hexdigest() == ledger['fingerprint']
+                assert json.loads(r['receipt']) == json.loads(ledger['receipt'])
+            return internal, external
+
+        try:
+            internal, external = wait(reconciled, seconds=150, label=label)
+        except AssertionError:
+            (self.output / 'notification-audit-pending.json').write_text(json.dumps(last, indent=2))
+            raise
         (self.output / 'notification-rows.json').write_text(json.dumps(internal, indent=2))
         (self.output / 'receipt-ledger.json').write_text(json.dumps(external, indent=2))
         self.passed(label, notifications=len(internal), receipts=len(external))
@@ -96,6 +110,8 @@ class Verification(saga.Verification):
         self.cancel(parts, 0)  # unopened cancellation has null T0/D
         self.sql(f"UPDATE app.group_purchases SET published_at=created_at,final_deadline=created_at+interval '1 millisecond' WHERE id='{g}'")
         wait(lambda: self.status(g) == 'EXPIRED')
+        wait(lambda: self.sql(f"SELECT count(*) FROM app.saga_tasks WHERE group_purchase_id='{g}' AND state<>'FINISHED'") == '0',
+             label='expiry notification producer tasks finished')
         self.audit('four actual 016 producer kinds decoder handler DB HTTP receipt')
         rows = self.notification_rows()
         types = {r['notification_type'] for r in rows}
