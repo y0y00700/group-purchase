@@ -1,0 +1,1860 @@
+{
+  "rule_files": [
+    "rules.yml"
+  ],
+  "evaluation_interval": "15s",
+  "tests": [
+    {
+      "name": "healthy empty work is not suspended",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_items{environment=\"docker\",service=\"payment\",kind=\"PAYMENT_APPROVAL\",state=\"SUSPENDED\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"WorkSuspended\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "suspension 30 second boundary",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_items{environment=\"docker\",service=\"payment\",kind=\"PAYMENT_APPROVAL\",state=\"SUSPENDED\"}",
+          "values": "1x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"WorkSuspended\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "15s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"WorkSuspended\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "30s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "held source intervention",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_items{environment=\"docker\",service=\"payment\",kind=\"INBOX\",state=\"HALTED\"}",
+          "values": "1x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"PartitionHeld\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "15s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"PartitionHeld\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "30s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "retry strict five minute age",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_failure_oldest_seconds{environment=\"docker\",service=\"payment\",kind=\"OUTBOX\",state=\"PENDING\"}",
+          "values": "300x5 301x90"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"OutboxRetryProlonged\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"OutboxRetryProlonged\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "2m30s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "valid lag strict 100 and two minute hold",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "messaging_consumer_lag{environment=\"docker\",service=\"payment\",group=\"g\",topic=\"t\"}",
+          "values": "100x5 101x90"
+        },
+        {
+          "series": "messaging_consumer_valid{environment=\"docker\",service=\"payment\",group=\"g\",topic=\"t\"}",
+          "values": "1x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"ConsumerLagProlonged\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "3m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"ConsumerLagProlonged\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "3m30s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unknown lag never normal zero",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "messaging_consumer_lag{environment=\"docker\",service=\"payment\",group=\"g\",topic=\"t\"}",
+          "values": "NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN"
+        },
+        {
+          "series": "messaging_consumer_valid{environment=\"docker\",service=\"payment\",group=\"g\",topic=\"t\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"ConsumerLagProlonged\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pending age threshold",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_oldest_seconds{environment=\"docker\",service=\"payment\",kind=\"SAGA_PAYMENT\",state=\"CHECKING_RESULT\"}",
+          "values": "301x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"WorkPendingTooLong\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "45s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"WorkPendingTooLong\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "normal recruitment is excluded",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_oldest_seconds{environment=\"docker\",service=\"payment\",kind=\"RECRUITMENT\",state=\"RECRUITING\"}",
+          "values": "900x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"WorkPendingTooLong\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stale suppresses old work while collection alert remains",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "work_items{environment=\"docker\",service=\"payment\",kind=\"PAYMENT_APPROVAL\",state=\"SUSPENDED\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"WorkSuspended\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "missing required target series",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"RequiredTargetMissing\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "45s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"RequiredTargetMissing\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "target down boundary",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"TargetDown\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "45s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"TargetDown\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "snapshot last success missing",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"ObservationUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "snapshot stale at 60 seconds",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"ObservationUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m45s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"ObservationUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "2m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kafka connection unavailable independent of DB",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "messaging_kafka_connected{environment=\"docker\",service=\"payment\",group=\"g\",topic=\"t\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"KafkaUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "45s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"KafkaUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "receiver down is delivery failure",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"operations-alert-receiver\"}",
+          "values": "0x100"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"AlertDeliveryFailed\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "request failures alert while final notification retry has not ended",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{environment=\"docker\",service=\"config-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"eureka-server\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"api-gateway\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"member\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"group-purchase\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"payment\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"notification\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "up{environment=\"docker\",service=\"pg-mock\",target_type=\"app\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"group-purchase\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"payment\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"notification\",source=\"kafka\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "observation_snapshot_success{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "1x100"
+        },
+        {
+          "series": "observation_snapshot_last_success_timestamp{environment=\"docker\",service=\"pg-mock\",source=\"db\"}",
+          "values": "0+15x100"
+        },
+        {
+          "series": "alertmanager_notification_requests_failed_total{environment=\"docker\",service=\"alertmanager\",integration=\"webhook\"}",
+          "values": "0+1x50"
+        },
+        {
+          "series": "alertmanager_notifications_failed_total{environment=\"docker\",service=\"alertmanager\",integration=\"webhook\",reason=\"other\"}",
+          "values": "0x50"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "count(ALERTS{alertname=\"AlertDeliveryFailed\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "45s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "count(ALERTS{alertname=\"AlertDeliveryFailed\",alertstate=\"firing\"}) or vector(0)",
+          "eval_time": "1m15s",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "group_eval_order": [
+    "observation-recording",
+    "operations-alerts"
+  ]
+}

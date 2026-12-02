@@ -1,0 +1,31 @@
+global:
+  resolve_timeout: 5m
+route:
+  receiver: operations-ledger
+  group_by: [environment, service, cause]
+  group_wait: 30s
+  group_interval: 1m
+  repeat_interval: 10m
+  routes:
+    - matchers: ['cause="KAFKA"']
+      group_by: [environment, dependency, cause]
+receivers:
+  - name: operations-ledger
+    webhook_configs:
+      - url: http://operations-alert-receiver:8090/alerts
+        send_resolved: true
+        max_alerts: 64
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/operations_alert_write_credential
+inhibit_rules:
+  - source_matchers: ['alertname="TargetDown"']
+    target_matchers: ['alertname=~"ObservationUnavailable|KafkaUnavailable"']
+    equal: [environment, service]
+  - source_matchers: ['alertname="KafkaUnavailable"']
+    target_matchers: ['alertname="ObservationUnavailable"', 'source="kafka"']
+    equal: [environment, service]
+  - source_matchers: ['alertname="KafkaUnavailable"']
+    target_matchers: ['alertname=~"ConsumerLagProlonged|OutboxRetryProlonged"']
+    equal: [environment, dependency]

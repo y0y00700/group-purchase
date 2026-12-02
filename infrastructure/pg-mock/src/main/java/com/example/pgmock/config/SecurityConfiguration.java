@@ -15,7 +15,7 @@ public class SecurityConfiguration {
     }
     @Bean FilterRegistrationBean<PgBoundaryFilter> boundary(@Value("${app.auth.api-credential}") String api,
             @Value("${app.auth.control-credential:}") String control,@Value("${app.mock-control.enabled:false}") boolean enabled) {
-        var bean=new FilterRegistrationBean<>(new PgBoundaryFilter(api,control,enabled)); bean.setOrder(Ordered.HIGHEST_PRECEDENCE); return bean;
+        var bean=new FilterRegistrationBean<>(new PgBoundaryFilter(api,control,enabled)); bean.setOrder(Ordered.HIGHEST_PRECEDENCE+10); return bean;
     }
     @Bean SecurityFilterChain stateless(HttpSecurity http) throws Exception {
         http.csrf(c->c.ignoringRequestMatchers("/pg/v1/**","/__admin/v1/**"))

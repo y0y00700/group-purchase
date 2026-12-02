@@ -217,10 +217,7 @@ public class JdbcSaga implements SagaStore {
                     || !Objects.equals(time(a.get("approved_at")),fact.completedAt())))throw new Conflict("APPROVAL_FACT_CONFLICT");
             observe("saga_payment_attempts",id(a),m); return;
         }
-        sql.update("""
-            UPDATE app.saga_payment_attempts SET result=?,pg_operation_id=coalesce(?,pg_operation_id),approved_at=?,progress=?,updated_at=clock_timestamp(),
-              terminal_payload=CASE WHEN ?='UNKNOWN' THEN terminal_payload ELSE ?::jsonb END WHERE id=?
-            """,fact.result(),fact.operationId(),date(fact.completedAt()),fact.result().equals("UNKNOWN")?"CHECKING_RESULT":"APPLIED",fact.result(),json.writeValueAsString(m.payload()),id(a));
+        applyApprovalResult(m,fact,a);
         observe("saga_payment_attempts",id(a),m);
         if(fact.result().equals("UNKNOWN"))return;
         if(!"HELD".equals(a.get("reservation")))throw new Conflict("UNEXPECTED_RESERVATION_STATE");
@@ -240,6 +237,13 @@ public class JdbcSaga implements SagaStore {
             refund(g,r,p,a,reason);
         }
     }
+    private void applyApprovalResult(IncomingMessage m,PaymentFact fact,Map<String,Object> a) {
+         sql.update("""
+             UPDATE app.saga_payment_attempts SET result=?,pg_operation_id=coalesce(?,pg_operation_id),approved_at=?,progress=?,updated_at=clock_timestamp(),
+               result_applied_at=CASE WHEN ?='UNKNOWN' THEN result_applied_at ELSE coalesce(result_applied_at,clock_timestamp()) END,
+               terminal_payload=CASE WHEN ?='UNKNOWN' THEN terminal_payload ELSE ?::jsonb END WHERE id=?
+             """,fact.result(),fact.operationId(),date(fact.completedAt()),fact.result().equals("UNKNOWN")?"CHECKING_RESULT":"APPLIED",fact.result(),fact.result(),json.writeValueAsString(m.payload()),id(a));
+    }
     private void observe(String table,UUID id,IncomingMessage m) {
         // Keep the highest sequence and its payload together. Every original observation remains in Inbox.
         sql.update("UPDATE app."+table+" SET last_sequence=greatest(coalesce(last_sequence,0),?),last_payload=CASE WHEN ?>=coalesce(last_sequence,0) THEN ?::jsonb ELSE last_payload END WHERE id=?",
@@ -255,8 +259,8 @@ public class JdbcSaga implements SagaStore {
             observe("saga_refunds",id(r),m); return;
         }
         boolean done=fact.result().equals("REFUNDED");
-        sql.update("UPDATE app.saga_refunds SET progress=?,pg_operation_id=coalesce(?,pg_operation_id),refunded_at=?,terminal_payload=CASE WHEN ? THEN ?::jsonb ELSE terminal_payload END WHERE id=?",
-                done?"REFUNDED":"CHECKING_RESULT",fact.operationId(),date(fact.completedAt()),done,json.writeValueAsString(m.payload()),id(r));
+        sql.update("UPDATE app.saga_refunds SET progress=?,pg_operation_id=coalesce(?,pg_operation_id),refunded_at=?,result_applied_at=CASE WHEN ? THEN coalesce(result_applied_at,clock_timestamp()) ELSE result_applied_at END,terminal_payload=CASE WHEN ? THEN ?::jsonb ELSE terminal_payload END WHERE id=?",
+                done?"REFUNDED":"CHECKING_RESULT",fact.operationId(),date(fact.completedAt()),done,done,json.writeValueAsString(m.payload()),id(r));
         observe("saga_refunds",id(r),m);
         if(done)sql.update("UPDATE app.participations SET status='REFUNDED' WHERE id=? AND status='REFUND_PENDING'",id(p));
     }

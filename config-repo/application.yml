@@ -2,7 +2,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: never
@@ -15,6 +15,9 @@ management:
         readiness:
           include: readinessState
   metrics:
+    distribution:
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s,5s
     tags:
       service: ${spring.application.name}
       environment: ${app.configuration.environment:local}

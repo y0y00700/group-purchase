@@ -8,6 +8,15 @@ def main():
     directory = Path(__file__).resolve().parents[1] / "secrets"
     directory.mkdir(exist_ok=True)
     for filename in (
+        "scrape_config_server",
+        "scrape_eureka_server",
+        "scrape_api_gateway",
+        "scrape_member",
+        "scrape_group_purchase",
+        "scrape_payment",
+        "scrape_notification",
+        "scrape_pg_mock",
+        "operations_alert_write_credential", "operations_alert_read_credential", "grafana_admin_password",
         "postgres_password", "member_password", "group_purchase_password", "payment_password",
         "notification_password", "payment_internal_credential", "notification_internal_credential", "notification_mock_api_credential", "notification_mock_control_credential", "member_internal_credential", "group_purchase_internal_credential",
         "pg_mock_postgres_password", "pg_mock_password", "pg_mock_api_credential", "pg_mock_control_credential",

@@ -1,0 +1,471 @@
+{
+  "uid": "019-work",
+  "title": "019 Message and durable work",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "tags": [
+    "019"
+  ],
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "type": "query",
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "query": "label_values(up, environment)",
+        "refresh": 1,
+        "current": {
+          "text": "docker",
+          "value": "docker"
+        }
+      },
+      {
+        "name": "service",
+        "type": "query",
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "query": "label_values(up{environment=\"$environment\"}, service)",
+        "includeAll": true,
+        "allValue": ".*",
+        "refresh": 1,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "DB state counts",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_items{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "DB snapshot gauges; READY/UNKNOWN/SUSPENDED and accepted/expired differ. Values valid only while snapshot success=1 and age<60s.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Pending oldest",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_oldest_seconds{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "DB transaction time minus first durable time. Normal active recruitment excluded from overdue cleanup.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "First failure age",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_failure_oldest_seconds{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Persistent first failure; retries do not reset age. Gauge; never rate().",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Unknown timing",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_timing_unknown{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Legacy NULL remains unknown; never backfilled from migration time.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Committed lag",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(messaging_consumer_lag{environment=\"$environment\",service=~\"$service\"}) and on(environment,service,group,topic) (messaging_consumer_valid == 1) and on(environment,service) observation:kafka_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "End minus Kafka committed, not DB cursor or message count. NaN for missing/out-of-range/partial partitions.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Lag validity",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "messaging_consumer_valid{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "0 means unknown, incomplete or out-of-range. No offset changes made by observation.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Unknown or gap partitions",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "messaging_consumer_unknown_partitions{environment=\"$environment\",service=~\"$service\"} + messaging_consumer_gap_partitions{environment=\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Missing commits and retention gaps need separate investigation.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Complete results",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_completed_count{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Owner DB APPLIED counts by result. HTTP accepted is not final purchase success.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Window samples",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_latency_samples{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Samples completed in latest 15m; 0 = no sample, different from failed collection.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Window p95",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_latency_p95_seconds{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "DB percentile_cont gauge. Accepted to first applied using same DB. Never rate or average across services.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Window p99",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_latency_p99_seconds{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Show with unfinished counts and oldest. Does not certify 020 performance goal.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Completed unknown time",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_completed_timing_unknown{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Legacy completed rows missing proof of start/end are excluded from latency.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Persisted retries",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_retry_count{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "Sum of persisted retry_count, a gauge; not a monotonically increasing process counter.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "title": "Operations progress age",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(work_progress_oldest_seconds{environment=\"$environment\",service=~\"$service\"}) and on(environment,service) observation:db_fresh",
+          "legendFormat": "{{service}} {{kind}} {{state}} {{source}}"
+        }
+      ],
+      "description": "First request age above and current cycle progress age here. RETRY_SCHEDULED does not mean external work completed.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "N/A"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

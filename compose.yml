@@ -1,6 +1,69 @@
 name: group-purchase
 
 services:
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=2GB"]
+    volumes:
+      - ./infrastructure/observability/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    secrets:
+      - scrape_config_server
+      - scrape_eureka_server
+      - scrape_api_gateway
+      - scrape_member
+      - scrape_group_purchase
+      - scrape_payment
+      - scrape_notification
+      - scrape_pg_mock
+      - operations_alert_read_credential
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  alertmanager:
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    volumes:
+      - ./infrastructure/observability/alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    secrets: [operations_alert_write_credential]
+    ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9093/-/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  grafana:
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    secrets: [grafana_admin_password]
+    volumes:
+      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  operations-alert-receiver:
+    build: ./infrastructure/operations-alert-receiver
+    secrets: [operations_alert_write_credential, operations_alert_read_credential]
+    volumes: [operations-alert-ledger:/data]
+    ports: ["127.0.0.1:${OPERATIONS_ALERT_PORT:-8090}:8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
   pg-mock-postgres:
     image: postgres:18.6-bookworm
     environment:
@@ -29,6 +92,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
     secrets:
+      - source: scrape_pg_mock
+        target: app.observation.scrape-credential
       - source: pg_mock_password
         target: spring.datasource.password
       - source: pg_mock_api_credential
@@ -141,6 +206,9 @@ services:
       retries: 12
       start_period: 30s
 
+    secrets:
+      - source: scrape_config_server
+        target: app.observation.scrape-credential
   eureka-server:
     logging:
       driver: json-file
@@ -166,6 +234,9 @@ services:
       start_period: 30s
     stop_grace_period: 30s
 
+    secrets:
+      - source: scrape_eureka_server
+        target: app.observation.scrape-credential
   group-purchase-service:
     logging:
       driver: json-file
@@ -184,6 +255,8 @@ services:
       PURCHASE_INBOX_BOOTSTRAP_MODE: ${PURCHASE_INBOX_BOOTSTRAP_MODE:-disabled}
       APP_OUTBOX_POLL_MS: ${PURCHASE_OUTBOX_POLL_MS:-10000}
     secrets:
+      - source: scrape_group_purchase
+        target: app.observation.scrape-credential
       - source: group_purchase_password
         target: spring.datasource.password
       - source: group_purchase_internal_credential
@@ -220,6 +293,8 @@ services:
       APP_OUTBOX_POLL_MS: ${PAYMENT_OUTBOX_POLL_MS:-10000}
       PG_BASE_URL: ${PG_BASE_URL:-http://pg-mock:8082}
     secrets:
+      - source: scrape_payment
+        target: app.observation.scrape-credential
       - source: payment_password
         target: spring.datasource.password
       - source: payment_internal_credential
@@ -278,6 +353,8 @@ services:
       NOTIFICATION_DELIVERY_ENABLED: ${NOTIFICATION_DELIVERY_ENABLED:-true}
       NOTIFICATION_RECEIVER_URL: ${NOTIFICATION_RECEIVER_URL:-http://notification-mock:8085}
     secrets:
+      - source: scrape_notification
+        target: app.observation.scrape-credential
       - source: notification_password
         target: spring.datasource.password
       - source: notification_internal_credential
@@ -319,6 +396,8 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       CONFIG_SERVER_URL: http://config-server:8888
     secrets:
+      - source: scrape_member
+        target: app.observation.scrape-credential
       - source: member_password
         target: spring.datasource.password
       - source: member_internal_credential
@@ -353,6 +432,8 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       CONFIG_SERVER_URL: http://config-server:8888
     secrets:
+      - source: scrape_api_gateway
+        target: app.observation.scrape-credential
       - source: member_internal_credential
         target: app.auth.member-internal-credential
       - source: group_purchase_internal_credential
@@ -378,6 +459,28 @@ services:
 
 # PostgreSQL receives bootstrap credentials; each app receives only its own secret.
 secrets:
+  operations_alert_write_credential:
+    file: ./secrets/operations_alert_write_credential
+  operations_alert_read_credential:
+    file: ./secrets/operations_alert_read_credential
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password
+  scrape_config_server:
+    file: ./secrets/scrape_config_server
+  scrape_eureka_server:
+    file: ./secrets/scrape_eureka_server
+  scrape_api_gateway:
+    file: ./secrets/scrape_api_gateway
+  scrape_member:
+    file: ./secrets/scrape_member
+  scrape_group_purchase:
+    file: ./secrets/scrape_group_purchase
+  scrape_payment:
+    file: ./secrets/scrape_payment
+  scrape_notification:
+    file: ./secrets/scrape_notification
+  scrape_pg_mock:
+    file: ./secrets/scrape_pg_mock
   payment_internal_credential:
     file: ./secrets/payment_internal_credential
   notification_internal_credential:
@@ -410,3 +513,7 @@ volumes:
   kafka-data:
   postgres-data:
   notification-ledger:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
+  operations-alert-ledger:

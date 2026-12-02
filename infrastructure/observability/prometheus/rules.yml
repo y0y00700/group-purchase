@@ -1,0 +1,184 @@
+groups:
+  - name: observation-recording
+    rules:
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: config-server}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: eureka-server}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: api-gateway}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: member}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: group-purchase}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: payment}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: notification}
+    - record: observation:required_target
+      expr: vector(1)
+      labels: {environment: docker, service: pg-mock}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: group-purchase, source: db}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: group-purchase, source: kafka}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: payment, source: db}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: payment, source: kafka}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: notification, source: db}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: notification, source: kafka}
+    - record: observation:required_snapshot
+      expr: vector(1)
+      labels: {environment: docker, service: pg-mock, source: db}
+    - record: observation:db_fresh
+      expr: (observation_snapshot_success{source="db"} == 1) and on(environment,service,source) (time() - observation_snapshot_last_success_timestamp{source="db"} < 60)
+    - record: observation:kafka_fresh
+      expr: (observation_snapshot_success{source="kafka"} == 1) and on(environment,service,source) (time() - observation_snapshot_last_success_timestamp{source="kafka"} < 60)
+    - record: service:http_requests:rate5m
+      expr: sum by(environment,service,status) (rate(http_server_requests_seconds_count[5m]))
+    - record: service:http_p95:seconds
+      expr: histogram_quantile(0.95, sum by(environment,service,le) (rate(http_server_requests_seconds_bucket[5m])))
+    - record: service:http_p99:seconds
+      expr: histogram_quantile(0.99, sum by(environment,service,le) (rate(http_server_requests_seconds_bucket[5m])))
+  - name: operations-alerts
+    rules:
+    - alert: TargetDown
+      expr: up == 0
+      for: 1m
+      labels:
+        cause: TARGET
+        severity: critical
+      annotations:
+        summary: "TargetDown: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: RequiredTargetMissing
+      expr: observation:required_target unless on(environment,service) up{target_type="app"}
+      for: 1m
+      labels:
+        cause: TARGET
+        severity: critical
+      annotations:
+        summary: "RequiredTargetMissing: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: ObservationUnavailable
+      expr: observation:required_snapshot unless on(environment,service,source) ((observation_snapshot_success == 1) and on(environment,service,source) (time() - observation_snapshot_last_success_timestamp < 60))
+      for: 1m
+      labels:
+        cause: OBSERVATION
+        severity: warning
+      annotations:
+        summary: "ObservationUnavailable: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: KafkaUnavailable
+      expr: (messaging_kafka_connected == 0) and on(environment,service) (up == 1)
+      for: 1m
+      labels:
+        cause: KAFKA
+        severity: critical
+        dependency: kafka
+      annotations:
+        summary: "KafkaUnavailable: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: WorkSuspended
+      expr: (work_items{state="SUSPENDED"} > 0) and on(environment,service) observation:db_fresh
+      for: 30s
+      labels:
+        cause: SUSPENDED
+        severity: critical
+      annotations:
+        summary: "WorkSuspended: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: PartitionHeld
+      expr: (work_items{state=~"HALTED|OFFSET_GAP|DLT_BLOCKED"} > 0) and on(environment,service) observation:db_fresh
+      for: 30s
+      labels:
+        cause: PARTITION_HELD
+        severity: critical
+      annotations:
+        summary: "PartitionHeld: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: OutboxRetryProlonged
+      expr: (work_failure_oldest_seconds{kind="OUTBOX"} > 300) and on(environment,service) observation:db_fresh
+      for: 1m
+      labels:
+        cause: OUTBOX_RETRY
+        severity: warning
+        dependency: kafka
+      annotations:
+        summary: "OutboxRetryProlonged: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: WorkPendingTooLong
+      expr: (work_oldest_seconds{kind=~"SAGA_PAYMENT|SAGA_REFUND|SAGA_CONFIRM|SAGA_CLOSE|SAGA_EXPIRE|PURCHASE_CLEANUP|PAYMENT_APPROVAL|PAYMENT_REFUND|OPERATIONS.*|NOTIFICATION"} > 300) and on(environment,service) observation:db_fresh
+      for: 1m
+      labels:
+        cause: PENDING
+        severity: warning
+      annotations:
+        summary: "WorkPendingTooLong: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: ConsumerLagProlonged
+      expr: ((messaging_consumer_lag > 100) and on(environment,service,group,topic) (messaging_consumer_valid == 1)) and on(environment,service) observation:kafka_fresh
+      for: 2m
+      labels:
+        cause: CONSUMER_LAG
+        severity: warning
+        dependency: kafka
+      annotations:
+        summary: "ConsumerLagProlonged: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: ConsumerOffsetUnknown
+      expr: (messaging_consumer_unknown_partitions + messaging_consumer_gap_partitions > 0) and on(environment,service) observation:kafka_fresh
+      for: 1m
+      labels:
+        cause: OFFSET_UNKNOWN
+        severity: warning
+      annotations:
+        summary: "ConsumerOffsetUnknown: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"
+    - alert: AlertDeliveryFailed
+      expr: (sum by(environment,service) (increase(alertmanager_notification_requests_failed_total{integration="webhook"}[5m])) > 0) or (up{service="operations-alert-receiver"} == 0)
+      for: 1m
+      labels:
+        cause: ALERT_DELIVERY
+        severity: critical
+      annotations:
+        summary: "AlertDeliveryFailed: {{ $labels.service }}"
+        description: "Current value {{ $value }}; inspect freshness, durable source and 018 recovery evidence before intervention."
+        dashboard: "http://localhost:19300/d/019-work"
+        runbook: "https://github.com/y0y00700/group-purchase/blob/main/Docs/implementation/018-operational-recovery-api.md"

@@ -10,9 +10,9 @@ COPY services/group-purchase-service/build.gradle ./services/group-purchase-serv
 COPY services/member-service/build.gradle ./services/member-service/build.gradle
 COPY services/payment-service/build.gradle ./services/payment-service/build.gradle
 COPY services/notification-service/build.gradle ./services/notification-service/build.gradle
-RUN --mount=type=cache,target=/root/.gradle bash ./gradlew :notification-service:dependencies --configuration runtimeClasspath --no-daemon
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked bash ./gradlew :notification-service:dependencies --configuration runtimeClasspath --no-daemon
 COPY services/notification-service/src/main ./services/notification-service/src/main
-RUN --mount=type=cache,target=/root/.gradle bash ./gradlew :notification-service:bootJar --no-daemon
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked bash ./gradlew :notification-service:bootJar --no-daemon
 
 FROM eclipse-temurin:21-jre-jammy@sha256:1eac8b8fee11ca7d6725a48bc5d41992ed1561504ebae25490d2d062847e8269
 RUN apt-get update && apt-get install -y --no-install-recommends curl \

@@ -37,8 +37,6 @@ public class InboxConfiguration {
         private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->new Thread(r,"inbox-dlt"));
         DltWorker(InboxSettings settings,DltPublisher publisher,JdbcDlt store,MeterRegistry metrics) {
             this.settings=settings; this.publisher=publisher;
-            metrics.gauge("inbox.dlt.pending",store,s->{try{return s.pending();}catch(RuntimeException e){return Double.NaN;}});
-            metrics.gauge("inbox.dlt.oldest.seconds",store,s->{try{return s.oldestSeconds();}catch(RuntimeException e){return Double.NaN;}});
         }
         public void start() {
             if(settings.enabled()) executor.scheduleWithFixedDelay(()->{
