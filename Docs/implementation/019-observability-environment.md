@@ -1,6 +1,6 @@
 # 019. 관측 환경 구현 기록
 
-갱신일 2026-12-02 KST · **A/B/C 구현·검증·사용자 작성 후 묶음 리뷰·관련 재검증·임시 표식 정리 완료**. [확정 계획](plan/019-observability-environment.md#execution-summary)을 적용했다. Java 다섯 본문은 사용자 작성을 보존했고, Python 수신기는 사용자 위임에 따라 AI가 확인·완성했다. 최신 PR/head/Checks는 [인계](../handoff.md)가 관리한다.
+갱신일 2026-12-02 KST · **A/B/C 구현·검증·사용자 작성 후 묶음 리뷰·관련 재검증·임시 표식 정리 완료**. [확정 계획](plan/019-observability-environment.md#execution-summary)을 적용했다. Java 다섯 본문은 사용자 작성을 보존했고, Python 수신기는 사용자 위임에 따라 AI가 확인·완성했다. [PR #20](https://github.com/y0y00700/group-purchase/pull/20)을 게시했다. 최신 head/[Checks](https://github.com/y0y00700/group-purchase/pull/20/checks)는 [인계](../handoff.md) 및 게시 시점 응답을 따른다.
 
 ## 기준과 보존
 
