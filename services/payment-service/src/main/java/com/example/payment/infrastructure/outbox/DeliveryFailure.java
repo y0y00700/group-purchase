@@ -7,6 +7,11 @@ import org.apache.kafka.common.errors.RetriableException;
 
 public record DeliveryFailure(boolean retryable, String code) {
     public static DeliveryFailure classify(Exception failure) {
+        for(Throwable nested=failure;nested!=null;nested=nested.getCause()) {
+            if(nested instanceof org.apache.kafka.common.config.ConfigException
+                    && "No resolvable bootstrap urls given in bootstrap.servers".equals(nested.getMessage()))
+                return new DeliveryFailure(true,"KAFKA_BOOTSTRAP_UNAVAILABLE");
+        }
         Throwable cause = failure;
         while (cause instanceof ExecutionException && cause.getCause() != null) cause = cause.getCause();
         boolean retry = cause instanceof RetriableException || cause instanceof java.util.concurrent.TimeoutException

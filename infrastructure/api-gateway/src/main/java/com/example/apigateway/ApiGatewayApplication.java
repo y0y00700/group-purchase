@@ -1,5 +1,6 @@
 package com.example.apigateway;
 
+import java.time.Duration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -12,7 +13,10 @@ public class ApiGatewayApplication {
 
     @Bean
     HttpClientCustomizer singleAttemptRouting() {
-        return client -> client.disableRetry(true).followRedirect(false);
+        // Docker can give a restarted service a new IP. Re-resolve long-lived DNS
+        // answers within 30 seconds while honoring any shorter advertised TTL.
+        return client -> client.disableRetry(true).followRedirect(false)
+                .resolver(resolver -> resolver.cacheMaxTimeToLive(Duration.ofSeconds(30)));
     }
 
     public static void main(String[] args) {

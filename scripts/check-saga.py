@@ -31,6 +31,7 @@ def module(name, filename):
 
 member = module('saga_member_tool', 'member-tool.py')
 pg_module = module('saga_pg', 'check-pg-mock.py')
+discovery = module('saga_discovery', 'check-discovery.py')
 
 
 def wait(check, seconds=100, label='condition'):
@@ -114,6 +115,53 @@ class Verification:
         self.evidence.append(dict(check=name, **evidence))
         (self.output / 'results.json').write_text(json.dumps(self.evidence, indent=2), encoding='utf-8')
         print('PASS', name, flush=True)
+
+    def wait_for_purchase_restart(self, session, path, seconds=180):
+        def published_url(service, port):
+            address = self.compose('port', service, str(port)).stdout.decode().strip().splitlines()[0]
+            return 'http://127.0.0.1:' + address.rsplit(':', 1)[1]
+
+        readiness = published_url('group-purchase-service', 8080) + '/actuator/health/readiness'
+        registry = published_url('eureka-server', 8761) + '/eureka/apps/GROUP-PURCHASE'
+        hostname = self.compose('exec', '-T', 'group-purchase-service', 'hostname').stdout.decode().strip()
+        identity = f'group-purchase:docker:{hostname}:8080'
+        started = time.monotonic()
+        observations = []
+        evidence = self.output / 'restart-route-recovery.json'
+        # Readiness, Eureka's response cache, the Gateway registry and its load-balancer
+        # cache recover independently. Use the existing discovery-check bound (180s),
+        # require the current instance and the real protected response; never restart
+        # the Gateway or accept an error response as successful recovery.
+        while time.monotonic() - started < seconds:
+            sample = dict(elapsedSeconds=round(time.monotonic() - started, 3), instanceId=identity)
+            complete = False
+            try:
+                try:
+                    with urllib.request.urlopen(readiness, timeout=3) as response:
+                        sample['readiness'] = json.load(response).get('status')
+                except urllib.error.HTTPError as error:
+                    sample['readiness'] = error.code
+                instances = discovery.registration(registry)
+                sample['registry'] = [dict(instanceId=i.get('instanceId'), status=i.get('status')) for i in instances]
+                registered = any(i.get('instanceId') == identity and i.get('status') == 'UP' for i in instances)
+                if sample.get('readiness') == 'UP' and registered:
+                    status, _, detail = session.call(path)
+                    sample['gateway'] = status
+                    if status == 200:
+                        sample['participationStatus'] = detail.get('status')
+                        assert sample['participationStatus'] == 'REFUNDED', 'Restart changed the refunded participation'
+                        complete = True
+                    else:
+                        assert status in (502, 503, 504), f'Unexpected protected recovery response: {status}'
+            except OSError as error:
+                sample['transportError'] = type(error).__name__
+            finally:
+                observations.append(sample)
+                evidence.write_text(json.dumps(observations, indent=2), encoding='utf-8')
+            if complete:
+                return sample
+            time.sleep(1)
+        raise AssertionError(f'Timed out: restarted purchase readiness/current registration/protected route; evidence: {evidence}')
 
     def activate(self):
         local = {r['id'] for r in self.rows('SELECT id FROM app.saga_payment_attempts')}
@@ -370,8 +418,9 @@ class Verification:
         self.paid(parts, 0, 'REFUNDED')
         self.passed('DB outage preserves committed acceptance and same attempt recovers', purchase=g, **self.reconcile(g))
         self.compose('restart', 'group-purchase-service')
-        wait(lambda: self.buyers[0].call('/api/participations/mine/' + parts[0])[0] == 200)
-        self.passed('product restart preserves refund state and pinned topic progress', purchase=g, **self.reconcile(g))
+        recovery = self.wait_for_purchase_restart(self.buyers[0], '/api/participations/mine/' + parts[0])
+        self.passed('product restart preserves refund state and pinned topic progress', purchase=g,
+                    recovery=recovery, **self.reconcile(g))
 
     def close(self):
         for process in self.processes:

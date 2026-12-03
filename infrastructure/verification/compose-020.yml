@@ -1,0 +1,37 @@
+# Used only by check-system.py with a group-purchase-020-<run> project.
+# Replace every published port; product worker/poll/batch settings remain unchanged.
+services:
+  postgres:
+    ports: !override ["127.0.0.1:20432:5432"]
+  pg-mock-postgres:
+    ports: !override ["127.0.0.1:20433:5432"]
+  config-server:
+    ports: !override ["127.0.0.1:20888:8888"]
+  eureka-server:
+    ports: !override ["127.0.0.1:20761:8761"]
+  member-service:
+    ports: !override ["127.0.0.1:20081:8081"]
+  group-purchase-service:
+    ports: !override ["127.0.0.1:20080:8080"]
+  payment-service:
+    ports: !override ["127.0.0.1:20083:8083"]
+  notification-service:
+    ports: !override ["127.0.0.1:20084:8084"]
+  pg-mock:
+    ports: !override ["127.0.0.1:20082:8082"]
+  notification-mock:
+    ports: !override ["127.0.0.1:20085:8085"]
+  prometheus:
+    ports: !override ["127.0.0.1:20990:9090"]
+  alertmanager:
+    ports: !override ["127.0.0.1:20993:9093"]
+  grafana:
+    ports: !override ["127.0.0.1:20300:3000"]
+  operations-alert-receiver:
+    ports: !override ["127.0.0.1:20090:8090"]
+  api-gateway:
+    ports: !override ["127.0.0.1:20000:8000", "127.0.0.1:20900:9000"]
+  kafka:
+    ports: !override ["127.0.0.1:20092:9092"]
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,HOST://localhost:20092

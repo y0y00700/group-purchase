@@ -148,3 +148,29 @@ tasks.register('inboxProbeJar', org.springframework.boot.gradle.tasks.bundling.B
   classpath = sourceSets.inboxProbe.runtimeClasspath
 }
 tasks.named('check') { dependsOn tasks.named('verifyKafkaIsolation') }
+
+// 020 full application crash barriers are packaged separately from the product.
+sourceSets {
+  systemProbe {
+    compileClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+  }
+}
+tasks.register('systemProbeJar', org.springframework.boot.gradle.tasks.bundling.BootJar) {
+  dependsOn tasks.named('systemProbeClasses')
+  archiveClassifier = 'system-probe'
+  mainClass = 'com.example.verification020.SystemProbe'
+  targetJavaVersion = JavaVersion.VERSION_21
+  classpath = sourceSets.systemProbe.runtimeClasspath
+}
+tasks.register('verifySystemProbeIsolation') {
+  dependsOn tasks.named('bootJar'), tasks.named('systemProbeJar')
+  doLast {
+    def product = zipTree(tasks.named('bootJar').get().archiveFile.get().asFile)
+    assert product.matching { include '**/verification020/**' }.isEmpty()
+    def probe = zipTree(tasks.named('systemProbeJar').get().archiveFile.get().asFile)
+    assert !probe.matching { include '**/verification020/SystemProbe.class' }.isEmpty()
+    assert probe.matching { include 'BOOT-INF/lib/junit-*', 'BOOT-INF/lib/testcontainers-*' }.isEmpty()
+  }
+}
+tasks.named('check') { dependsOn tasks.named('verifySystemProbeIsolation') }
