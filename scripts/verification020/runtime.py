@@ -322,7 +322,7 @@ class Verification(notification.Verification):
         activation['state'] = 'active'
         self.save('activation.json', activation)
         self.compose('restart', 'api-gateway')
-        saga.wait(lambda: saga.Session(20000).call('/api/group-purchases/ping')[0] == 200, seconds=100)
+        saga.gateway_routes_ready(20000)
         self.passed('explicit consumer activation pinned topic IDs with unchanged product settings')
 
     def resume(self):
@@ -358,7 +358,7 @@ class Verification(notification.Verification):
         self.compose('up', '-d', '--no-deps', '--wait', '--wait-timeout', '180', 'api-gateway')
         self.readiness()
         # Recreated products reach the Gateway only after its Eureka cache refresh (020 C: 503 "No servers available").
-        saga.wait(lambda: saga.Session(20000).call('/api/group-purchases/ping')[0] == 200, seconds=100)
+        saga.gateway_routes_ready(20000)
         activation['state'] = 'active'
         self.save('activation.json', activation)
         self.passed('audited same volumes topics owners committed; resumed without bootstrap reset')

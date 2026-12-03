@@ -47,6 +47,14 @@ def wait(check, seconds=100, label='condition'):
     raise AssertionError('Timed out: ' + label)
 
 
+def gateway_routes_ready(port, seconds=100):
+    # A restarted Gateway resolves each service from its own Eureka cache. One routed
+    # service answering does not prove the member route is ready (main CI 47202604817:
+    # purchase ping 200, then /api/auth/csrf 503 "No servers available for service: member").
+    wait(lambda: Session(port).call('/api/group-purchases/ping')[0] == 200
+         and Session(port).call('/api/auth/csrf')[0] == 200, seconds=seconds, label='Gateway purchase and member routes')
+
+
 class Session:
     def __init__(self, port=8000):
         self.port = port
@@ -180,7 +188,7 @@ class Verification:
         wait(lambda: self.sql("SELECT count(*) FROM app.inbox_partition_states WHERE state='ACTIVE'") == '3', label='three purchase partitions')
         # App recreation can change Docker addresses cached by the Gateway's HTTP client.
         self.compose('restart', 'api-gateway')
-        wait(lambda: Session(self.args.gateway).call('/api/group-purchases/ping')[0] == 200, label='Gateway route after recreation')
+        gateway_routes_ready(self.args.gateway)
         self.passed('audited history and enabled both consumers with pinned topic IDs',
                     commandTopicId=self.env['PAYMENT_COMMAND_TOPIC_ID'], resultTopicId=self.env['PURCHASE_RESULT_TOPIC_ID'])
 
