@@ -5,7 +5,7 @@
 - **현재: 020 세션 4 완료, 세션 5 진행 중(사용자 요청으로 RAM 확보를 위해 중단).**
   - 세션 4: k6 6셀 기준 측정을 마쳤다. 병목은 Outbox 고정 주기였다.
   - 세션 5 완료분: Outbox drain continuation을 구현했고 같은 조건 6셀을 재측정했다. 10RPS 완료 p95가 약 490초에서 15~18초로 줄었다.
-  - 스택은 down이고 volume은 보존했다. 이번 변경은 **미커밋**이다.
+  - 스택은 down이고 volume은 보존했다. 이번 변경은 `f874091`로 커밋했고 push/PR은 하지 않았다.
   - 다음: B1/B5/B9를 새 run에서 재검증하고, 회차 개시 504에 대해 사용자 합의를 받고, 최종 문서를 정리한다.
   - 참고: [세션 4](implementation/020-full-system-verification.md#session-4) · [세션 5 중간 인계](implementation/020-full-system-verification.md#session-5-handoff)
 - 아래는 세션 3 종료 시점 기록이다. 다음 세션은 위 인계를 우선한다.

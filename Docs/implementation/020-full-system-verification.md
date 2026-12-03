@@ -885,4 +885,4 @@ python scripts/check-system.py stop --run a-20261203
 - 스택은 down이다.
 - `a-20261203` named volume 8개를 보존했다.
 - 자식 Java·k6·Gradle daemon은 없다.
-- 제품 개선과 실행기 변경은 **미커밋**이다.
+- 제품 개선과 실행기 변경은 `f874091`로 커밋했다. push/PR은 하지 않았다.
