@@ -55,7 +55,8 @@ class CollectTests(unittest.TestCase):
         index, status = self.run_collect([('run', '.tmp/run/**/*'), ('secrets', 'secrets/*')])
         self.assertEqual(status, 0)
         staged = {f['path'] for f in index['files']}
-        self.assertEqual(staged, {'run/.tmp/run/results.json', 'run/.tmp/run/lease.json', 'run/.tmp/run/app.log'})
+        self.assertEqual(staged, {'run/dot-tmp/run/results.json', 'run/dot-tmp/run/lease.json', 'run/dot-tmp/run/app.log'})
+        self.assertEqual({f['source'] for f in index['files']}, {'.tmp/run/results.json', '.tmp/run/lease.json', '.tmp/run/app.log'})
         reasons = {e['path'].rsplit('/', 1)[-1]: e['reason'] for e in index['excluded']}
         self.assertEqual(reasons['accounts.local.json'], 'denied-path')
         self.assertEqual(reasons['1.json'], 'denied-path')  # archived copy under a .local. directory
@@ -63,16 +64,18 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(reasons['headers.json'], 'sensitive-value')
         self.assertEqual(reasons['probe.jar'], 'extension')
         self.assertEqual(reasons['db_password.txt'], 'denied-path')
-        log = (self.out / 'run/.tmp/run/app.log').read_text(encoding='utf-8')
+        log = (self.out / 'run/dot-tmp/run/app.log').read_text(encoding='utf-8')
         self.assertNotIn('JSESSIONID', log)
-        self.assertEqual(index['redactions'], [{'path': 'run/.tmp/run/app.log', 'lines': 1}])
+        self.assertEqual(index['redactions'], [{'path': 'run/dot-tmp/run/app.log', 'lines': 1}])
         self.assertEqual((self.root / '.tmp/run/app.log').read_bytes(), original)  # originals untouched
         for row in index['files']:
             self.assertEqual(hashlib.sha256((self.out / row['path']).read_bytes()).hexdigest(), row['sha256'])
         self.assertEqual(index['missing'][0]['label'], 'secrets')
         self.assertEqual((index['source']['checkoutSha'], index['source']['prHeadSha']), ('merge-sha', 'head-sha'))
         self.assertEqual(index['source']['runUrl'], 'https://github.com/owner/repo/actions/runs/42')
-        self.assertFalse(any('.tmp' == p.name for p in self.out.iterdir()))  # staging root is not hidden
+        # upload-artifact drops hidden paths at any depth: no staged segment may start with '.'.
+        hidden = [p for p in self.out.rglob('*') if p.name.startswith('.')]
+        self.assertEqual(hidden, [])
 
     def test_required_empty_fails_unless_job_already_failed(self):
         index, status = self.run_collect([('tests', 'build/**/*.xml')], ['tests'], 'success')

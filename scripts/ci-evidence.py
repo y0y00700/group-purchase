@@ -110,6 +110,13 @@ def screen(path, relative):
     return raw, None, 0
 
 
+def staged_name(relative):
+    # upload-artifact skips hidden paths at ANY depth, so '.tmp/020/...' must not be
+    # recreated inside the staging directory (PR #22 CI run 47216776734 uploaded only
+    # evidence-index.json). Each leading dot becomes 'dot-'; the index keeps the source.
+    return '/'.join(('dot-' + part[1:]) if part.startswith('.') else part for part in relative.split('/'))
+
+
 def git_sha():
     try:
         return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
@@ -143,26 +150,27 @@ def collect(job, output, includes, required, job_status=None, suite=None, root=R
                  source=source_identity(env), files=[], excluded=[], redactions=[], missing=[])
     for label, pattern in includes:
         matched = sorted(p for p in root.glob(pattern) if p.is_file())
-        staged = 0
+        count = 0
         for path in matched:
             relative = path.resolve().relative_to(root).as_posix()
             data, reason, redacted = screen(path, relative)
             if data is None:
                 index['excluded'].append(dict(label=label, path=relative, reason=reason))
                 continue
-            target = output / label / relative
+            staged = label + '/' + staged_name(relative)
+            target = output / staged
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
             except OSError as error:  # e.g. Windows MAX_PATH; the index must still be written
                 index['excluded'].append(dict(label=label, path=relative, reason='write-failed:' + type(error).__name__))
                 continue
-            entry = dict(label=label, path=label + '/' + relative, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+            entry = dict(label=label, path=staged, source=relative, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
             index['files'].append(entry)
             if redacted:
                 index['redactions'].append(dict(path=entry['path'], lines=redacted))
-            staged += 1
-        if not staged:
+            count += 1
+        if not count:
             failed = job_status in ('failure', 'cancelled')
             index['missing'].append(dict(label=label, pattern=pattern, required=label in required,
                 reason=('not-generated-after-' + job_status) if failed else ('required-empty' if label in required else 'optional-empty'),

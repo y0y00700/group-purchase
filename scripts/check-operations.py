@@ -221,6 +221,11 @@ class Verification(notification.Verification):
         finally:
             if dependencies:
                 self.compose('up', '-d', '--no-deps', '--wait', 'kafka')
+        if dependencies:
+            # During the Kafka outage the instance reports DOWN to Eureka; the Gateway answers 503
+            # "No servers available" until its cache sees UP again (PR #22 CI run 47216776734).
+            wait(lambda: self.operator.call('/api/operations/notification/requests/' + accepted['requestId'])[0] == 200,
+                 seconds=100, label='Gateway notification route after Kafka recovery')
         row = self.finish('notification', accepted)
         assert row['result_code'] == 'SOURCE_REPROCESSED'
         assert self.sql(f"SELECT count(*) FROM app.inbox_attempts WHERE operation_request_id IS NULL AND topic_id='{target['topic_id']}' AND partition=2 AND offset_value={ack['offset']} AND budget_charged", 'notification') == '5'

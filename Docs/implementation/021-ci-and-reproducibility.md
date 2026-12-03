@@ -1,6 +1,6 @@
 # 021. CI 확장·재현 문서·최종 도식 결과
 
-2026-12-04 KST · **세션 A(CI) 로컬 구현·검증 완료. B(재현 문서)·C(도식·최종 대조)는 미착수.** 범위·선택·완료 기준은 [021 계획](plan/021-ci-and-reproducibility.md#execution-summary)이 소유한다. 이 문서는 세션별 실제 변경·검증 근거를 누적한다.
+2026-12-04 KST · **세션 A(CI) 로컬 구현·검증 완료, 원격 artifact 결함 수정·재확인 대기([원격 확인](#session-a-remote)). B(재현 문서)·C(도식·최종 대조)는 미착수.** 범위·선택·완료 기준은 [021 계획](plan/021-ci-and-reproducibility.md#execution-summary)이 소유한다. 이 문서는 세션별 실제 변경·검증 근거를 누적한다.
 
 <a id="session-a"></a>
 
@@ -87,9 +87,23 @@ main CI의 [Saga job 실패](https://github.com/y0y00700/group-purchase/actions/
 | 업무 Java 테스트·전체 Gradle build | 이번에 Java·제품 코드 변경 없음. 이번 브랜치에서 전체 `build`를 다시 실행하지 않았다. CI의 build-test가 PR에서 실행한다 |
 | 016~019 제품 lifecycle job | 공유 대기 함수만 바뀌었다. 로컬에서 016~019 job 전체를 다시 실행하지 않았다. PR CI에서 확인 대상이다 |
 | 020 B2~B4·B6~B8·B10~B12, C 부하 | 수동 suite 범위 밖. [020 결과](020-full-system-verification.md#final-evaluation)의 기존 근거 유지 |
-| 원격 수동 실행·artifact 목록·다운로드 해시 | **미검증.** 수동 입력은 workflow가 기본 브랜치에 있어야 Actions 화면에 나타난다. 병합 전에는 `gh workflow run ci.yml --ref <branch> -f system_suite=...`로 실행할 수 있으나 이번 세션에서 실행하지 않았다 |
+| 원격 수동 실행 | **미검증.** 수동 입력은 workflow가 기본 브랜치에 있어야 Actions 화면에 나타난다. 병합 전에는 `gh workflow run ci.yml --ref <branch> -f system_suite=...`로 실행할 수 있으나 이번 세션에서 실행하지 않았다 |
 | actionlint 등 공식 workflow 정적 분석기 | 미실행. 바이너리 다운로드가 이번 환경에서 허용되지 않아 SnakeYAML 구조 검사·`bash -n`으로 대신했다 |
 | Ruleset·required check | 확인·변경하지 않았다 |
+
+<a id="session-a-remote"></a>
+
+### PR #22 원격 CI 확인과 수정 · 2026-12-04
+
+사용자 요청으로 head `4c4da1a`의 [CI 47216776734](https://github.com/y0y00700/group-purchase/actions/runs/47216776734)를 완료 후 확인했다. 결과는 **4개 성공, 2개 실패, 수동 job skipped(PR 이벤트, 의도대로)**다.
+
+| 확인 대상 | 원인 | 조치 |
+|---|---|---|
+| [build-test](https://github.com/y0y00700/group-purchase/actions/runs/47216776734/job/144648254868) 실패 | `:api-gateway:compileJava`의 의존성 해석 중 Maven Central **HTTP 429**. `ci-gradle.py`는 task 시작 전 429만 재시도하는 기존 계약이라 재시도하지 않았다 | 코드 결함 아님. 새 push의 재실행으로 확인한다. 수집기는 job 실패 상태에서 테스트 XML을 `not-generated-after-failure`로 기록했다 |
+| [operations-smoke](https://github.com/y0y00700/group-purchase/actions/runs/47216776734/job/144648254465) 실패 | Kafka 장애 검사 뒤 notification 인스턴스가 Eureka에 DOWN으로 보고된 동안 운영 요청 조회가 Gateway 503 `No servers available for service: notification`을 받았다. 검증기는 Kafka를 복구한 직후 바로 엄격 조회했다. Saga와 같은 종류의 **검증기 대기 경쟁**이다 | [운영 검증기](../../scripts/check-operations.py)에서 Kafka 복구 뒤 Gateway 경로 200을 기다린 다음 완료를 조회하게 했다. 제품 코드는 변경하지 않았다 |
+| **artifact 내용** | artifact 6개는 생성됐고(만료 2026-12-17) 이름·14일 보관은 맞았다. 그러나 3개를 내려받아 대조하니 **`evidence-index.json`만 들어 있고 목록의 파일 11/3/6개가 모두 없었다.** 수집기가 staging 안에 `product/.tmp/016-baseline/...`처럼 원본 경로를 재현해 점으로 시작하는 구간이 다시 생겼고, `upload-artifact`가 깊이와 관계없이 숨김 경로로 제외했다. 로컬 회귀는 staging 최상위만 검사해 놓쳤다 | staging 경로에서 점으로 시작하는 구간을 `dot-` 접두로 바꾸고, 원래 경로는 index의 `source`에 남긴다. 회귀는 staging 전체에 숨김 이름이 없음을 확인한다. 로컬 수집 사본도 다시 만들었다(숨김 이름 0) |
+
+이 확인 전 결과의 "로컬 수집"은 staging 디렉터리 기준이었다. **원격 artifact 보관 성공은 아직 확인하지 못했다.** 수정 push의 CI에서 artifact를 내려받아 `evidence-index.json` 해시와 다시 대조해야 한다. PR 이벤트의 index에는 checkout SHA(GitHub 병합 커밋 `0b4d94e`)와 PR head `4c4da1a`가 구분되어 기록됐다.
 
 <a id="session-a-user-test"></a>
 
