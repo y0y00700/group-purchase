@@ -87,6 +87,12 @@ class CollectTests(unittest.TestCase):
         index, status = self.run_collect([('accounts', '.tmp/run/b/*')], ['accounts'], 'success')
         self.assertEqual((status, index['missing'][0]['excludedCandidates']), (2, 1))
 
+    def test_rejects_widened_or_escaping_patterns(self):
+        for bad in ('run=.tmp/020//**/*', 'run=/etc/*', 'run=../x/*', 'Run=a/*', 'run='):
+            with self.assertRaises(Exception, msg=bad):
+                evidence.parse_include(bad)
+        self.assertEqual(evidence.parse_include('run=.tmp/020/ci-1/**/*'), ('run', '.tmp/020/ci-1/**/*'))
+
     def test_refuses_to_mix_with_existing_staging(self):
         write(self.out / 'old.json', {})
         with self.assertRaises(SystemExit):

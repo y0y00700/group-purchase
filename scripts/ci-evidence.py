@@ -237,8 +237,10 @@ def verdict(run_dir, suite):
 
 def parse_include(text):
     label, sep, pattern = text.partition('=')
-    if not sep or not re.fullmatch(r'[a-z0-9][a-z0-9-]*', label) or not pattern or Path(pattern).is_absolute() or '..' in Path(pattern).parts:
-        raise argparse.ArgumentTypeError('Use LABEL=relative/glob (lowercase label, no absolute path or ..)')
+    # '//' means an unset shell variable (e.g. ".tmp/020/$RUN/**/*"), which would widen collection.
+    if (not sep or not re.fullmatch(r'[a-z0-9][a-z0-9-]*', label) or not pattern or '//' in pattern
+            or pattern.startswith('/') or Path(pattern).is_absolute() or '..' in Path(pattern).parts):
+        raise argparse.ArgumentTypeError('Use LABEL=relative/glob (lowercase label, no absolute path, empty segment or ..)')
     return label, pattern
 
 
