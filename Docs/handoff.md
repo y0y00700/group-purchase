@@ -4,7 +4,7 @@
 
 - **현재: 001~020 로컬 구현·검증 완료, 021 구현 중.** 021 A(CI 증거 수집·수동 통합 검증)를 로컬 구현·검증했다. [A 결과·직접 테스트](implementation/021-ci-and-reproducibility.md#session-a)를 따른다. B(재현 문서)·C(도식·최종 대조)는 미착수다.
 - **다음:** 새 구현 채팅에서 021 B를 진행한다. [A 결과의 인계](implementation/021-ci-and-reproducibility.md#session-a-handoff)와 [계획 B 절](implementation/plan/021-ci-and-reproducibility.md#reproduction-docs)을 읽는다. B는 A의 새 run 증거를 같은 소스·명령의 근거로 재사용할 수 있다.
-- **PR #22 원격 확인:** 첫 CI에서 build-test(Maven 429)·operations(Gateway 대기 경쟁) 실패, artifact에 index만 올라가는 수집 경로 결함을 확인해 수정 push했다. [원격 확인](implementation/021-ci-and-reproducibility.md#session-a-remote). 수정 head의 CI 결과·artifact 해시 대조가 남았다.
+- **PR #22 원격 확인:** 첫 CI의 실패 2건과 artifact 경로 결함을 수정했다. 수정 head `21d33c8`의 [CI 47223044526](https://github.com/y0y00700/group-purchase/actions/runs/47223044526)은 6개 job 성공, artifact 6개 해시 대조 일치([원격 확인](implementation/021-ci-and-reproducibility.md#session-a-remote)). 수동 system-verification의 원격 실행은 미검증이다.
 - **Git:** 브랜치 `feat/ci-reproducibility-a`(기준 main `588971d`). 최신 head와 PR·Checks 상태는 아래 원격 기록을 따른다.
 - **원격 마지막 확인(2026-12-04 KST, A 착수 때):** 열린 PR 없음. main 병합 커밋의 [CI 47202604817](https://github.com/y0y00700/group-purchase/actions/runs/47202604817)은 조회 당시 진행 중이었고 Saga job 1개가 실패했다(Gateway 회원 경로 대기 경쟁, A에서 검증기 수정). 대기·반복 조회하지 않았다.
 - **로컬 020 run(모두 stop, 각 named volume 8개 보존):** 기존 `a-20261203`·`r5-20261204`, 021 A에서 새로 만든 `ci-local-r-20261204`(recovery PASS)·`ci-local-f-20261204`(functional PASS). 같은 전용 포트를 공유하므로 한 번에 하나만 기동한다. 증거는 `.tmp/020/<run>/`, 021 수집 사본은 `.tmp/021/evidence/`에 있다.

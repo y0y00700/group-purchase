@@ -1,6 +1,6 @@
 # 021. CI 확장·재현 문서·최종 도식 결과
 
-2026-12-04 KST · **세션 A(CI) 로컬 구현·검증 완료, 원격 artifact 결함 수정·재확인 대기([원격 확인](#session-a-remote)). B(재현 문서)·C(도식·최종 대조)는 미착수.** 범위·선택·완료 기준은 [021 계획](plan/021-ci-and-reproducibility.md#execution-summary)이 소유한다. 이 문서는 세션별 실제 변경·검증 근거를 누적한다.
+2026-12-04 KST · **세션 A(CI) 구현·검증 완료. 수정 head `21d33c8`의 PR CI 6개 job 성공과 원격 artifact 6개 해시 대조까지 확인([원격 확인](#session-a-remote)).** B(재현 문서)·C(도식·최종 대조)는 미착수.** 범위·선택·완료 기준은 [021 계획](plan/021-ci-and-reproducibility.md#execution-summary)이 소유한다. 이 문서는 세션별 실제 변경·검증 근거를 누적한다.
 
 <a id="session-a"></a>
 
@@ -103,7 +103,21 @@ main CI의 [Saga job 실패](https://github.com/y0y00700/group-purchase/actions/
 | [operations-smoke](https://github.com/y0y00700/group-purchase/actions/runs/47216776734/job/144648254465) 실패 | Kafka 장애 검사 뒤 notification 인스턴스가 Eureka에 DOWN으로 보고된 동안 운영 요청 조회가 Gateway 503 `No servers available for service: notification`을 받았다. 검증기는 Kafka를 복구한 직후 바로 엄격 조회했다. Saga와 같은 종류의 **검증기 대기 경쟁**이다 | [운영 검증기](../../scripts/check-operations.py)에서 Kafka 복구 뒤 Gateway 경로 200을 기다린 다음 완료를 조회하게 했다. 제품 코드는 변경하지 않았다 |
 | **artifact 내용** | artifact 6개는 생성됐고(만료 2026-12-17) 이름·14일 보관은 맞았다. 그러나 3개를 내려받아 대조하니 **`evidence-index.json`만 들어 있고 목록의 파일 11/3/6개가 모두 없었다.** 수집기가 staging 안에 `product/.tmp/016-baseline/...`처럼 원본 경로를 재현해 점으로 시작하는 구간이 다시 생겼고, `upload-artifact`가 깊이와 관계없이 숨김 경로로 제외했다. 로컬 회귀는 staging 최상위만 검사해 놓쳤다 | staging 경로에서 점으로 시작하는 구간을 `dot-` 접두로 바꾸고, 원래 경로는 index의 `source`에 남긴다. 회귀는 staging 전체에 숨김 이름이 없음을 확인한다. 로컬 수집 사본도 다시 만들었다(숨김 이름 0) |
 
-이 확인 전 결과의 "로컬 수집"은 staging 디렉터리 기준이었다. **원격 artifact 보관 성공은 아직 확인하지 못했다.** 수정 push의 CI에서 artifact를 내려받아 `evidence-index.json` 해시와 다시 대조해야 한다. PR 이벤트의 index에는 checkout SHA(GitHub 병합 커밋 `0b4d94e`)와 PR head `4c4da1a`가 구분되어 기록됐다.
+이 확인 전 결과의 "로컬 수집"은 staging 디렉터리 기준이었다. PR 이벤트의 index에는 checkout SHA(GitHub 병합 커밋 `0b4d94e`)와 PR head `4c4da1a`가 구분되어 기록됐다.
+
+#### 수정 head 재확인
+
+사용자 요청으로 head `21d33c8`의 [CI 47223044526](https://github.com/y0y00700/group-purchase/actions/runs/47223044526)이 끝날 때까지 기다려 확인했다. **6개 job 모두 성공, 수동 job은 PR 이벤트라 skipped**였다. 소요 시간은 build-test 9분 20초, compose 9분 48초, operations 10분 45초, Saga 17분 5초, 알림 21분 36초, 관측 34분 57초다.
+
+artifact 6개를 모두 내려받아 `evidence-index.json`과 대조했다. 기준은 파일 존재, 크기·SHA-256 일치, index 밖 파일 0, 숨김 경로 0이다.
+
+| artifact | index 파일 | 결과 |
+|---|---|---|
+| build-test | 394개(logs 3, 서비스 XML 45, 인프라 XML 9, HTML 보고서 337) | zip 항목을 직접 읽어 **누락·불일치·추가 0**. Windows에서 압축을 풀면 최장 305자 경로가 MAX_PATH에 걸려 238개가 풀리지 않았다. 이는 로컬 추출의 제약이며 artifact 자체는 완전하다 |
+| saga / notification / operations / observability | 11 / 18 / 14 / 23 | 모두 누락·불일치·추가·숨김 0. notification·observability는 민감 키 파일 각 1개를 제외 목록에 기록 |
+| compose-smoke | 0(index만) | 설계대로 실행 식별용 index만 보관 |
+
+모든 index의 checkout은 GitHub 병합 커밋 `7e7c1c8`, PR head는 `21d33c8`로 구분되어 있고, 만료는 14일 뒤다. 수동 `system-verification` job의 원격 실행과 그 artifact는 여전히 **미검증**이다.
 
 <a id="session-a-user-test"></a>
 
