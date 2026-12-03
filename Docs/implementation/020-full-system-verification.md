@@ -1,6 +1,6 @@
 # 020. 전체 흐름·장애·부하 검증
 
-2026-12-03 KST · **구현 중: 세션 1/A·세션 2/B1~B7·세션 3/B8~B12 완료**. 다음은 세션 4/k6·대량 fixture·6셀 측정이며 개선/최종 정리는 세션 5에 남긴다. 최신 상태·재개/종료는 [세션 3 인계](#session-3-handoff)를 따른다. 아래 세션 1 기록의 당시 상태와 최신 결과를 구분한다. 사용자 합의로 AI가 활성 구현·검증을 담당한다. 사용자 재작성 구간이나 작성 대기를 추가하지 않았다.
+2026-12-04 KST · **로컬 구현·검증 완료: 5개 세션 모두 완료.** 완료 판정·남은 한계·최종 인계는 [020 완료 기준 평가](#final-evaluation)를 따른다. 각 세션 절의 "구현 중" 표기는 그 세션 종료 당시 상태다. 사용자 합의로 AI가 활성 구현·검증을 담당한다. 사용자 재작성 구간이나 작성 대기를 추가하지 않았다.
 
 ## 기준과 변경
 
@@ -649,7 +649,7 @@ python scripts/check-system.py stop --run a-20261203
 
 <a id="finding-round-open-504"></a>
 
-### 발견: 대규모 결제 회차 개시가 Gateway 5초를 넘음 (합의 필요, 미수정)
+### 발견: 대규모 결제 회차 개시가 Gateway 5초를 넘음 (한계로 문서화, 2026-12-04 합의)
 
 - **현상**: conc-10 준비에서 5,760번째 참여 요청이 **Gateway 504**(5,109ms)를 받았다. 서버는 이미 커밋했다.
   - 회차 PAYMENT_OPEN, 참여 5,760, PAYMENT_OPENED 안내 5,760건이 모두 생성됐다.
@@ -665,6 +665,10 @@ python scripts/check-system.py stop --run a-20261203
   - (b) Gateway timeout을 늘린다. 문제를 숨길 뿐이다.
   - (c) 한계로 문서화한다.
 - (a)는 Saga가 안내를 원자적으로 만드는 시점을 바꾸는 정책 변경이다. 사용자 합의 전에는 구현하지 않는다.
+- **결정(2026-12-04 사용자 합의): (c) 한계로 문서화한다.** 제품 코드와 Gateway 설정은 바꾸지 않는다.
+  - 근거: 데이터 불변식은 유지되고, 같은 멱등 키 재요청이 커밋된 원본을 돌려준다. 실제 504는 회차 하나에 참여 5,760건을 모은 conc-10·i-conc-10 준비에서만 났다(`c/fixture-retries/`의 504 기록 2건과 최초 실패 1건). 회차당 최대 2,880건인 5RPS 집중 셀과 회차당 288건인 dist-10에서는 나지 않았다. 같은 디렉터리의 503 4건은 i-dist-2 재개 직후 Eureka 캐시 문제다.
+  - 남은 한계: 모집 목표를 채우는 마지막 참여 요청이 회차 개시 안내·Outbox 행을 모두 같은 트랜잭션에서 쓰므로, 참여 수에 비례해 응답이 길어진다. 대규모 회차에서는 클라이언트가 504를 받고 같은 키로 다시 요청해야 한다.
+  - (a) 비동기 배치는 Saga 안내 원자성 시점을 바꾸는 별도 설계 변경으로 남긴다. 020 범위에서 구현하지 않는다.
 
 ### 측정 결과(제품 기본값: Outbox 10000ms/50, DB pool 5)
 
@@ -758,9 +762,9 @@ python scripts/verification020/analyze_load.py .tmp/020/a-20261203 --save
 
 <a id="session-5"></a>
 
-## 세션 5 — Outbox 개선·동일 조건 6셀 재측정 (진행 중)
+## 세션 5 — Outbox 개선·동일 조건 6셀·장애 경로 재검증과 최종 정리
 
-2026-12-04 KST. **세션 5는 일부만 진행했다.** Outbox 개선과 같은 조건의 6셀 재측정은 끝났다. 영향받는 장애 경로 재검증과 최종 정리는 남아 있다. 사용자가 RAM 확보를 위해 중단을 요청해 스택을 내렸다. 사용자 직접 작성은 020 기존 합의대로 계속 제외한다.
+2026-12-04 KST. **세션 5 완료.** Outbox 개선, 같은 조건의 6셀 재측정, 영향받는 장애 경로 B1/B5/B9의 새 run 재검증, 회차 개시 504의 처리 합의를 마쳤다. 중간에 사용자 요청(RAM 확보)으로 한 번 스택을 내렸고, 이어진 대화에서 남은 작업을 진행했다. 사용자 직접 작성은 020 기존 합의대로 계속 제외한다.
 
 ### 제품 개선: 가득 찬 묶음 뒤 이어 발행(drain continuation)
 
@@ -817,9 +821,33 @@ python scripts/verification020/analyze_load.py .tmp/020/a-20261203 --save
 - **2RPS**: 완료 시간은 거의 같다. 적체가 없어 대기는 poll 지연(최대 10초) 쪽이 지배한다. 이 개선은 적체가 있을 때만 효과가 있다.
 - **자원**: CPU는 처리량이 늘면서 올랐다. 10RPS postgres 중앙값은 22~29%에서 46~57%가 됐다. Hikari 대기는 여전히 0이다.
 - **결제 Outbox**: 최고 82~105로, 이어 발행 중 순간 적체가 보였다. 완료 시간에는 영향이 없었다.
-- **회차 개시 504**: i-conc-10 준비에서도 1회 재발했다(17:47:36Z, 같은 키 재시도로 처리). [합의 필요 항목](#finding-round-open-504)은 이번 개선 범위가 아니다.
+- **회차 개시 504**: i-conc-10 준비에서도 1회 재발했다(17:47:36Z, 같은 키 재시도로 처리). 이 항목은 [한계로 문서화](#finding-round-open-504)하기로 합의했다.
 - **누적 대사**(i-conc-10 후): 공동구매 159, 결제 시도 28,922, receipt 45,948, PG 28,929, 오류 0.
 - **증거 위치**: `c/i-<cell>/`, `c/bottleneck-analysis.json`, `c/state.json`(nextSession `5/final-review`), 로그 `c-improved.log`(보정 전 실패)·`c-improved-2.log`.
+
+<a id="session-5-fault-reverification"></a>
+
+### 영향받는 장애 경로 재검증(새 run `r5-20261204`)
+
+- **착수 확인(2026-12-04 KST)**: origin/main `1d34020`, main [CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46904292434). 로컬 브랜치는 main 위 4커밋(`a8fcc13`)이고 push하지 않아 head CI는 없다. 로컬 변경 없음.
+- **왜 새 run인가**: 기존 `a-20261203`은 B1~B12가 PASS로 고정돼 같은 run에서 다시 주입할 수 없다(REUSE). 포트를 공유하므로 `a-20261203`은 stop 상태로 두고 새 프로젝트 `group-purchase-020-r5-20261204`를 만들었다.
+- **실행 코드**: 모든 실행 manifest의 `codeSha`가 `a8fcc13`이다(drain continuation `f874091` 포함). `prepare --build`로 전체 이미지를 이 소스에서 다시 빌드했다(GP `3159e19b…`, 결제 `fe460421…`, `images-prepared.json`).
+- **제품 설정**: Outbox 10000ms/50, DB pool 5를 그대로 썼다. 임계값·주기·중단 시간을 줄이지 않았다.
+
+| 단계 | 결과 | 확인한 것 |
+|---|---|---|
+| prepare --build / activate | PASS | 전체 health, kafka-init, 소유권, scrape 8개, origin topic·committed 캡처 후 명시 활성화 |
+| functional | PASS | A 정상·거절·경합·권한 경계·결과 재전달·음성 계약 8종·두 번의 안정 대사 |
+| **B1** Outbox 커밋 경계 | PASS(18:34~18:40Z) | before-send·after-ack 모두 같은 원본(message_id·sequence·envelope)을 다시 claim해 `PUBLISHED`, claim_count 2 |
+| **B5** Kafka 중단 중 Outbox | PASS(18:40~18:44Z) | Kafka 실제 중단 120.4초. 중단 중 결제 명령이 `READY`로 Outbox에 남고 운영 알림 receipt를 받았다. 복구 뒤 같은 식별자로 발행·완료 |
+| **B9** Kafka 중단·결제 제품 종료 | PASS(18:44~18:49Z) | Kafka 실제 중단 125.6초 중 결제 제품 강제 종료 → 제품 우선 기동 → Kafka 복구 뒤 같은 키 결과(PG 2·실행 2)와 새 명령 처리 |
+| reconcile(최종) | PASS | `b/manual-20261203T184941/reconciliation-final.json`: 오류 0, 30초 안정. 공동구매 9·참여 101·attempt 28·환불 2·PG 30·receipt 141, 두 서비스 미완료 0 |
+| stop | PASS | named volume 8개 보존(두 run 모두 8개), 자식 java·k6·python 없음 |
+
+- 시각은 UTC다(KST = +9h, 2026-12-04 03:19~03:51).
+- **재사용 판단**: drain continuation은 Outbox 발행 반복만 바꾼다. 발행 경계(B1), Kafka 실패 중 재시도(B5), 제품 종료와 재기동(B9)이 직접 영향을 받아 새로 실행했다. 다른 B 경로(Inbox·PG·DB·알림·운영 API·전체 down/up)는 발행 반복 밖의 경계다. 개선 6셀(i-*)이 정상 흐름 전체와 대사를 이미 새 이미지로 지나갔다. 이 경로들은 `a-20261203`의 세션 2~3 결과를 재사용하며, drain continuation 이후 다시 주입하지 않았다.
+- `audit-faults`는 B1~B12 전체 PASS를 전제로 한 감사라서 이 부분 재검증 run에는 쓰지 않았다. `r5-20261204/b/state.json`의 `nextSession=3/B8-B12`는 실행기 기본 기록이며, 이 run은 B1/B5/B9 재검증 용도로 끝났다.
+- 증거: `.tmp/020/r5-20261204/`(`b/B1`, `b/B5`, `b/B9`, `b/manual-20261203T184941/`, `execution-*.json`), 로그 `.tmp/020/session5-logs/r5-*.log`.
 
 ### 세션 5 PowerShell 실제 명령
 
@@ -836,6 +864,15 @@ python -u scripts/check-system.py load --run a-20261203 --improved --retry-faile
 python scripts/verification020/analyze_load.py .tmp/020/a-20261203 --save
 python scripts/check-system.py stop --run a-20261203
 .\gradlew.bat --stop
+# 이어진 대화: 장애 경로 재검증(새 run). a-20261203은 stop 상태 유지
+python -u scripts/check-system.py prepare --run r5-20261204 --build
+python -u scripts/check-system.py activate --run r5-20261204
+python -u scripts/check-system.py functional --run r5-20261204
+python -u scripts/check-system.py faults --run r5-20261204 --scenario B1
+python -u scripts/check-system.py faults --run r5-20261204 --scenario B5
+python -u scripts/check-system.py faults --run r5-20261204 --scenario B9
+python -u scripts/check-system.py reconcile --run r5-20261204
+python scripts/check-system.py stop --run r5-20261204
 ```
 
 ### 사용자 직접 테스트(C·개선 셀)
@@ -864,25 +901,53 @@ python scripts/check-system.py stop --run a-20261203
   - `--retry-failed` 없이 다시 실행하면 `Interrupted ... preserved` assertion으로 멈춘다.
 - **종료와 복구**: `stop`은 named volume을 보존한다. `down -v`, prune, offset reset을 쓰지 않는다.
 
+### 사용자 직접 테스트(장애 경로 재검증)
+
+**준비**: 위와 같다. 두 run은 포트를 공유하므로 한 번에 하나만 올린다. 먼저 `docker ps`에 `group-purchase-020-` 컨테이너가 없는지 확인한다.
+
+```powershell
+Set-Location 'C:\Users\권민혁\Desktop\공부\개인프로젝트\group-purchase'
+# 1) 저장된 결과만 확인(스택 불필요)
+'B1','B5','B9' | ForEach-Object { $c = Get-Content ".tmp/020/r5-20261204/b/$_/case.json" -Raw | ConvertFrom-Json; '{0} {1}' -f $_, $c.state }
+Get-Content '.tmp/020/r5-20261204/b/manual-20261203T184941/reconciliation-final.json' -Raw | ConvertFrom-Json | Select-Object errors, stableSeconds
+# 2) 같은 run 재개와 읽기 전용 대사
+python scripts/check-system.py resume --run r5-20261204
+python scripts/check-system.py faults --run r5-20261204 --scenario B5
+python scripts/check-system.py reconcile --run r5-20261204
+python scripts/check-system.py stop --run r5-20261204
+```
+
+- **기대 결과**
+  - 1)은 `B1 PASS`, `B5 PASS`, `B9 PASS`를 출력한다. `errors`는 비어 있고 `stableSeconds`는 30이다.
+  - 2)의 `faults`는 `REUSE completed B5`를 출력한다(다시 주입하지 않음). `reconcile`은 `PASS two stable ... reconciliations`를 출력한다.
+- **새로 주입하려면** 새 run 이름으로 `prepare --build` → `activate` → `functional` → `faults --scenario B1`/`B5`/`B9` → `reconcile` → `stop`을 실행한다. 약 30분이 걸리고, B5·B9는 Kafka를 최소 120초 멈춘다.
+- **주요 실패**
+  - 다른 020 run이 올라와 있으면 prepare가 포트 충돌로 실패한다. 그 run을 `stop`한 뒤 다시 실행한다.
+  - 주입 중 Ctrl+C나 실패가 나면 같은 명령에 `--retry-failed`를 붙인다. 원복·대사 후 실패 case를 `b/failed/`에 보존하고 새 업무 ID로 다시 한다. 원복·대사만 하려면 `recover-faults --run <run>`을 쓴다(PASS를 만들지 않음).
+- **종료와 복구**: `stop`은 named volume을 보존한다. `down -v`, prune, offset reset을 쓰지 않는다.
+
 <a id="session-5-handoff"></a>
 
-### 세션 5 중간 인계
+<a id="final-evaluation"></a>
 
-**완료**: Outbox drain continuation, 관련 Java·격리 검사, 같은 조건 개선 6셀(전부 유효·목표 안·대사 오류 0).
+### 020 완료 기준 평가와 최종 인계
 
-**남은 작업(다음 세션)**
+[계획의 완료 기준](plan/020-full-system-verification.md#completion-criteria)으로 평가했다. **020은 로컬 구현·검증 완료**로 판정한다.
 
-1. 최신 PR/main/head CI와 로컬 변경을 확인한다.
-2. 영향받는 장애 경로를 새 run에서 재검증한다. 기존 run은 B 경로가 고정돼 같은 run에서 다시 주입할 수 없다. 대상은 Outbox 커밋 경계 B1, Kafka 중단 중 Outbox 재시도 B5, Kafka 중단·결제 제품 종료 B9다.
-   - 포트를 공유하므로 `a-20261203`은 이미 stop돼 있어야 한다.
-   - 새 run 이름 예: `r5-20261204`.
-   - 순서: `prepare --run <new> --build` → `activate` → `functional` → `faults --scenario B1`, `B5`, `B9` → `reconcile` → `stop`.
-3. 회차 개시 504([발견](#finding-round-open-504))는 사용자 합의를 받는다. 대안은 (a) 비동기 배치, (b) timeout 상향, (c) 한계로 문서화다.
-4. 학습 문서, 계획, 로드맵, README, 인계를 최종 갱신하고 020 완료 여부를 판정한다. 커밋은 사용자가 요청할 때만 한다.
+| 기준 | 판정 | 근거 |
+|---|---|---|
+| A 기대 결과·정합성 위반 0 | 충족 | 세션 1, r5 functional 재실행 |
+| B 시나리오별 도달·복구·대사 | 충족 | B1~B12(세션 2~3), Outbox 변경 뒤 B1/B5/B9 새 run 재검증 |
+| C 유효한 6셀·최종 대사·기준 목표 | 충족 | 기준 6셀 모두 유효, 2RPS MET. 개선 6셀 모두 유효, 완료 p95 120초 안 |
+| 관측 문제 처리와 관련 재검증 | 충족 | Outbox 고정 주기 병목 → drain continuation → 6셀·B1/B5/B9 재검증 |
+| 회차 개시 504 | 한계로 문서화(합의) | [발견](#finding-round-open-504) |
+| 복구·보존·재현 문서, 학습 문서 | 충족 | 각 세션 직접 테스트, [적용 설명](../explanations/full-system-verification.md) |
 
-**현재 상태**
-
-- 스택은 down이다.
-- `a-20261203` named volume 8개를 보존했다.
-- 자식 Java·k6·Gradle daemon은 없다.
-- 제품 개선과 실행기 변경은 `f874091`로 커밋했다. push/PR은 하지 않았다.
+- **남은 한계**
+  - 대규모 회차(참여 5,760건)의 개시 요청이 Gateway 5초를 넘어 504가 날 수 있다. 같은 키로 다시 요청하면 원본을 받는다.
+  - 2RPS 완료 시간은 poll 지연(최대 10초)이 지배한다. drain continuation은 적체가 있을 때만 효과가 있다.
+  - drain continuation 이후 B2~B4·B6~B8·B10~B12는 다시 주입하지 않았다(위 재사용 판단).
+  - 단일 호스트 Docker Desktop 측정이다. 다중 브로커·다중 호스트·실제 외부 업체는 범위 밖이다.
+- **원격 상태**: 브랜치 `feat/full-system-verification-a`(main 위 커밋 4개와 이번 문서 변경)는 push·PR 전이다. `f874091` 이후 변경은 원격 CI를 거치지 않았다. PR은 사용자 요청 때 만든다.
+- **보존**: `a-20261203`·`r5-20261204` 모두 stop 상태이고, 각 named volume 8개와 원본·실패 기록·offset·원장을 보존했다.
+- **다음**: 021(CI 확장·재현 문서·도식) 상세 계획.
