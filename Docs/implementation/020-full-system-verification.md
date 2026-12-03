@@ -948,6 +948,6 @@ python scripts/check-system.py stop --run r5-20261204
   - 2RPS 완료 시간은 poll 지연(최대 10초)이 지배한다. drain continuation은 적체가 있을 때만 효과가 있다.
   - drain continuation 이후 B2~B4·B6~B8·B10~B12는 다시 주입하지 않았다(위 재사용 판단).
   - 단일 호스트 Docker Desktop 측정이다. 다중 브로커·다중 호스트·실제 외부 업체는 범위 밖이다.
-- **원격 상태**: 브랜치 `feat/full-system-verification-a`(main 위 커밋 4개와 이번 문서 변경)는 push·PR 전이다. `f874091` 이후 변경은 원격 CI를 거치지 않았다. PR은 사용자 요청 때 만든다.
+- **원격 상태**: 2026-12-04 사용자 요청으로 브랜치 `feat/full-system-verification-a`를 push하고 main 대상 [PR #21](https://github.com/y0y00700/group-purchase/pull/21)을 생성했다. 제품 코드 변경 없이 기존 유효한 검증 근거를 재사용하고 문서 링크/공백·보존 Java XML을 확인했다. 최신 head의 원격 검증은 [Checks](https://github.com/y0y00700/group-purchase/pull/21/checks)를 따르며, 게시 후 CI 완료 대기/반복 조회는 하지 않는다.
 - **보존**: `a-20261203`·`r5-20261204` 모두 stop 상태이고, 각 named volume 8개와 원본·실패 기록·offset·원장을 보존했다.
 - **다음**: 021(CI 확장·재현 문서·도식) 상세 계획.
