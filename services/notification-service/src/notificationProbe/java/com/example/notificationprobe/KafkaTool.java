@@ -23,6 +23,12 @@ final class KafkaTool {
                 var t=a.describeTopics(List.of(topic)).allTopicNames().get(10,TimeUnit.SECONDS).get(topic);
                 var resource=new ConfigResource(ConfigResource.Type.TOPIC,topic);var config=a.describeConfigs(List.of(resource)).all().get(10,TimeUnit.SECONDS).get(resource);
                 print(Map.of("topicId",t.topicId().toString(),"partitions",t.partitions().size(),"maxBytes",config.get("max.message.bytes").value(),"retentionMs",config.get("retention.ms").value()));
+                var queries=new HashMap<TopicPartition,OffsetSpec>();
+                for(var p:t.partitions())queries.put(new TopicPartition(topic,p.partition()),OffsetSpec.latest());
+                var ends=a.listOffsets(queries).all().get(10,TimeUnit.SECONDS);
+                queries.replaceAll((p,s)->OffsetSpec.earliest());
+                var starts=a.listOffsets(queries).all().get(10,TimeUnit.SECONDS);
+                for(var p:queries.keySet())print(Map.of("partition",p.partition(),"begin",starts.get(p).offset(),"end",ends.get(p).offset()));
                 if(opts.containsKey("group")) {
                     var offsets=a.listConsumerGroupOffsets(opts.get("group")).partitionsToOffsetAndMetadata().get(10,TimeUnit.SECONDS);
                     for(var e:offsets.entrySet()) if(e.getKey().topic().equals(topic)) print(Map.of("partition",e.getKey().partition(),"committed",e.getValue().offset()));
@@ -38,8 +44,12 @@ final class KafkaTool {
         if(mode.equals("kafka-read")) {
             try(var c=new KafkaConsumer<byte[],byte[]>(Map.of("bootstrap.servers",bootstrap,"enable.auto.commit",false,"key.deserializer",ByteArrayDeserializer.class,"value.deserializer",ByteArrayDeserializer.class))) {
                 var parts=c.partitionsFor(topic,Duration.ofSeconds(10)).stream().map(p->new TopicPartition(p.topic(),p.partition())).toList();c.assign(parts);c.seekToBeginning(parts);
-                long end=System.nanoTime()+Duration.ofSeconds(Long.parseLong(opts.getOrDefault("seconds","2"))).toNanos();
-                while(System.nanoTime()<end) for(var r:c.poll(Duration.ofMillis(100)))print(Map.of("partition",r.partition(),"offset",r.offset(),"key",Base64.getEncoder().encodeToString(r.key()==null?new byte[0]:r.key()),"value",Base64.getEncoder().encodeToString(r.value())));
+                var ends=c.endOffsets(parts,Duration.ofSeconds(10));
+                long end=System.nanoTime()+Duration.ofSeconds(Long.parseLong(opts.getOrDefault("seconds","10"))).toNanos();
+                while(parts.stream().anyMatch(p->c.position(p)<ends.get(p))) {
+                    if(System.nanoTime()>=end)throw new IllegalStateException("Incomplete Kafka history read");
+                    for(var r:c.poll(Duration.ofMillis(100)))if(r.offset()<ends.get(new TopicPartition(r.topic(),r.partition())))print(Map.of("partition",r.partition(),"offset",r.offset(),"key",Base64.getEncoder().encodeToString(r.key()==null?new byte[0]:r.key()),"value",Base64.getEncoder().encodeToString(r.value())));
+                }
             } return;
         }
         throw new IllegalArgumentException(mode);

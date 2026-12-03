@@ -6,6 +6,7 @@
 
 ## 목표와 현재 상태
 
+- 현재 구현: [020 전체 흐름·장애·부하 검증](implementation/plan/020-full-system-verification.md#execution-summary)은 **구현 중**이다. 사용자 직접 작성은 제외하고 [5개 세션](implementation/plan/020-full-system-verification.md#session-split)으로 진행한다. [세션 1/A·세션 2/B1~B7·세션 3/B8~B12 결과·실제 명령·직접 테스트](implementation/020-full-system-verification.md)와 [적용 설명](explanations/full-system-verification.md)을 추가했다. 후속 C 측정·개선/최종 정리가 남아 전체 완료로 세지 않는다.
 - 최근 완료: [019 관측 환경](implementation/plan/019-observability-environment.md#execution-summary)은 **A/B/C 구현·검증·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**다. [019 결과·PowerShell 직접 테스트·HTTP 흐름](implementation/019-observability-environment.md) · [적용 설명](explanations/observability-environment.md). 완료 19/21·잔여 020~021 2개, 최신 PR/CI는 [인계](handoff.md)가 관리한다.
 - 이전 완료: [011 Kafka 결과·직접 작성·테스트](implementation/011-kafka-message-contract.md). 기준 구현 검증 후 여섯 구간의 **사용자 작성·묶음 리뷰·로컬 재검증을 완료**했다. [실제 설정·코드 역할](explanations/kafka-message-contract.md) · [메시지/커밋 로그 관찰](learning/questions/kafka-011-observe-message-flow.md). 최신 브랜치·PR/CI는 [인계](handoff.md)를 따른다.
 - 최근 완료: [012 Outbox 발행](implementation/plan/012-outbox-publishing.md#execution-summary), 2026-11-25 사용자 작성·묶음 리뷰·관련 재검증·임시 표식 정리 완료. [최종 결과·직접 테스트](implementation/012-outbox-publishing.md#final-results) · [실제 적용 설명](explanations/outbox-publishing.md).

@@ -47,7 +47,7 @@ public final class InboxConsumerLoop implements Runnable,AutoCloseable {
     }
     public String status() { return status; }
     @Override public void run() {
-        try(var c=consumers.get(); var metadata=metadataFactory.get()) {
+        try(var c=openKafka(consumers); var metadata=openKafka(metadataFactory)) {
             consumer=c;
             c.subscribe(List.of(settings.topic()),new ConsumerRebalanceListener() {
                 @Override public void onPartitionsAssigned(Collection<TopicPartition> partitions) { c.pause(partitions); pending.addAll(partitions); }
@@ -136,6 +136,27 @@ public final class InboxConsumerLoop implements Runnable,AutoCloseable {
         catch(AuthenticationException | AuthorizationException | org.apache.kafka.common.config.ConfigException e) { status="CONFIGURATION_ERROR"; log("inbox_configuration_error",e); }
         catch(RuntimeException e) { status="FAILED"; log("inbox_stopped",e); }
         finally { consumer=null; if(stopping) status="STOPPED"; }
+    }
+    private <T> T openKafka(Supplier<T> factory) {
+        while(!stopping) {
+            try { return factory.get(); }
+            catch(KafkaException unavailable) {
+                // Docker removes the stopped broker's DNS entry. Kafka wraps this
+                // constructor failure in KafkaException/ConfigException before poll.
+                // Retry only this transient address resolution case, never bad
+                // credentials, malformed configuration or an unsafe offset.
+                boolean unresolved=false;
+                for(Throwable cause=unavailable;cause!=null;cause=cause.getCause())
+                    if(cause instanceof org.apache.kafka.common.config.ConfigException
+                            && "No resolvable bootstrap urls given in bootstrap.servers".equals(cause.getMessage()))
+                        unresolved=true;
+                if(!unresolved) throw unavailable;
+                status="KAFKA_UNAVAILABLE";
+                log("inbox_bootstrap_unavailable",unavailable);
+                java.util.concurrent.locks.LockSupport.parkNanos(Duration.ofSeconds(1).toNanos());
+            }
+        }
+        throw new WakeupException();
     }
     private void restorePartition(Consumer<byte[],byte[]> c,InboxMetadata metadata,TopicPartition p) {
         var key=new JdbcInbox.Key(settings.group(),p.topic(),p.partition(),settings.role());

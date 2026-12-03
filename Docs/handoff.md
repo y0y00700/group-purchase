@@ -1,18 +1,41 @@
 # 공동구매 프로젝트 인계
 
-갱신일 2026-12-02 KST
+갱신일 2026-12-03 KST
 
-- **001~019 로컬 구현 완료, 완료 19/21·잔여 020~021 2개**다. 다음은 020 전체 검증 계획이며 미착수다.
-- [019 최종 결과·PowerShell 직접 테스트·HTTP 흐름](implementation/019-observability-environment.md) · [확정 계획](implementation/plan/019-observability-environment.md#execution-summary) · [로컬 적용 설명](explanations/observability-environment.md).
-- 브랜치 `feat/observability-environment`, 기준 main `6631a06f2120d932e6f0287e521444f9aecd6334`. 기존 미커밋 연결 문서·신규 계획을 보존했다. [019 PR #20](https://github.com/y0y00700/group-purchase/pull/20), 구현 커밋 `3d542ea`다. 후속 문서/CI 보완을 포함한 최종 head는 PR에서 확인한다. [Checks](https://github.com/y0y00700/group-purchase/pull/20/checks)의 push 직후 상태는 완료 응답에 안내하며 새 원격 성공을 미리 단정하지 않는다.
-- 착수/재개 조회: [018 PR #19](https://github.com/y0y00700/group-purchase/pull/19) merged, 최종 head `390d3ba` Checks 5개 성공. 병합 main은 4개 성공/알림 1개 의존성 해석 실패이며 main은 재개 fetch에서도 같았다.
-- 사용자 Java 다섯 본문은 실행 코드를 보존해 묶음 리뷰했다. 수신기는 사용자 위임에 따라 활성 구현을 확인·완성했다. 중복 참고·호출·입력 표식·임시 예외는 전부 정리했다.
-- 사용자 작성 후 새 실행: Java 39개·수신기 HTTP/SQLite 8개·규칙 16개·Compose/Prometheus/Alertmanager config·제품/probe 패키징 및 격리 성공. 다섯 Java 실행 바이트코드와 Python AST가 검증된 기준과 같아 전체 355개 및 실제 장기 장애/복구 근거를 재사용한다. 현재 소스로 전체 build/장기 lifecycle을 새로 처음부터 실행했다고 주장하지 않는다.
-- 실제 019의 8 target/인가·제품·DB/offset·동일 결제 ID 복구·Kafka/DB/수신기 장애·기본 10m repeat(659.97초)·억제/resolved·HALTED/DLT/018 종결·lag 12→0·Windows JAR 실제 Prometheus 수집·독립 기동/전체 재시작·저장 보존은 결과가 근거와 한계를 관리한다.
-- 최종 이미지 재빌드·별도 019 전체 기동 뒤 8 target/인가 경계·대시보드 3개·DB snapshot 4개·실제 알림 oldest 별칭을 새 확인했다. 019 스택은 `down`으로 종료했고 기존 017/018 및 019 볼륨 16개는 유지한다.
-- CI 관측 job은 무효 원본을 생성할 notification probe JAR도 명시적으로 빌드한다. 원격 CI 성공·Linux host-gateway 검증은 아직 완료로 표시하지 않는다. GitHub 연결 도구의 PR 쓰기 권한 403으로 인증된 gh CLI를 사용해 PR을 생성했다.
-- 2026-12-02 사용자 CI 확인/조치 요청: head `1aa78df`의 [실행 46891134068](https://github.com/y0y00700/group-purchase/actions/runs/46891134068)에서 Saga plugin 다운로드 HTTP 429와 알림 대조의 늦은 Inbox 행 경합을 수정했다. [CI 원인/변경·새 검증·직접 확인](implementation/019-observability-environment.md#ci-fix). 테스트/제품 실패는 재시도하지 않으며 사용자 제품 코드는 유지한다.
-- CI 보완 새 근거: Linux 회귀 12개 성공·원본 audit의 KeyError 재현·실행기를 통한 Saga 제품/probe 빌드 성공(14개 UP-TO-DATE). 별도 `group-purchase-017-ci-fix-20261202`에서 정상 결제/네 안내·추가 취소 3회 대조, 최종 생산/내부/SQLite 31건 일치. `.tmp/019-ci-fix-20261202/`에 보존한다. 전체 Java/장기 lifecycle의 새 실행이나 수정 후 원격 성공으로 해석하지 않는다.
-- 보완 검증의 전용 스택은 `down`으로 종료했다. 기존 named volume 32개(017~019의 16개 포함)·새 전용 4개와 이전 익명 볼륨을 모두 보존했다. 최신 수정의 원격 상태는 PR/최종 응답을 따른다.
-- `.tmp/019-baseline/`에 기준 원문/해시·전체 실행·DB/PG/SQLite/offset·저장 근거, `.tmp/019-user-review/`에 사용자 원문·동등성·새 테스트/패키징 근거가 있다. 기존 017/018 named volume 8개와 별도 019 볼륨을 보존한다. 이전 `.tmp/`·Git 제외 정책도 유지한다.
-- PR/push 후에는 최종 head/Checks와 당시 상태만 안내하고 CI 완료 대기·반복 조회하지 않는다.
+- **001~019 완료, 완료 19/21·잔여 020~021 2개**. **020은 구현 중이며 세션 1/A·세션 2/B1~B7·세션 3/B8~B12를 완료**했다. 다음은 **세션 4/k6·대량 fixture·6셀 측정**이다. 참고: [020 실제 결과·명령·직접 테스트](implementation/020-full-system-verification.md#session-3) · [세션 3 인계](implementation/020-full-system-verification.md#session-3-handoff) · [계획](implementation/plan/020-full-system-verification.md#execution-summary) · [설명](explanations/full-system-verification.md). 020은 AI가 활성 구현·검증을 맡으며 사용자 직접 작성·LEARN/작성 대기를 만들지 않는다.
+- 브랜치는 `feat/full-system-verification-a`, HEAD/main은 `1d340205b1783cae413b63615e6b945311d3cd8f`다. A/B의 제품·probe·검증 스크립트·계획·문서 변경은 모두 미커밋으로 보존했다. commit/push/PR은 수행하지 않았다.
+- 원격 상태의 마지막 확인은 세션 3 착수 시점(2026-12-03)이다. [PR #20](https://github.com/y0y00700/group-purchase/pull/20)은 merged였고, PR head `e64db33`의 [CI](https://github.com/y0y00700/group-purchase/actions/runs/46897678448)와 main의 [CI](https://github.com/y0y00700/group-purchase/actions/runs/46904292434)는 성공이었다. 현재 dirty 소스는 원격 CI를 거치지 않았다.
+- [5개 세션](implementation/plan/020-full-system-verification.md#session-split): A·B1~B12 완료 → **4/C 측정** → 5/개선·관련 재검증/최종 정리.
+- 실행 정보와 보존 파일:
+  - 실행 `a-20261203`, 프로젝트 `group-purchase-020-a-20261203`, 증거 `.tmp/020/a-20261203/`
+  - 최신 상태: `b/final-manifest.json`(completed A·B1~B12, stack=down), `b/state.json`(nextSession `4/C-measurement`), `b/evidence-review.json`(errors=[])
+  - 최신 대사: `b/B12/reconciliation-final.json`
+  - 실패 보존: `b/failed/`의 B5·B7·B8×3·B9·B12
+  - 종료 감사: `stopped.json`, `b/termination-audit-session3.json`
+- 세션 3 결과:
+  - B8: HALTED/DLT, 실제 018 운영 API의 재처리·근거 있는 종결·담당자 변경·실행권·이력
+  - B9: Kafka 중단 중 결제 제품 종료 후 제품 우선 기동
+  - B10: 업무 DB 중단 중 PG 성공/응답 유실
+  - B11: 운영 수신기 중단과 Alertmanager 재전달, SQLite 커밋 후 ACK
+  - B12: 통제된 전체 down/up(165.3초)
+  - 다섯 시나리오 모두 PASS다. 제품 결함 2건을 발견해 수정했다. 하나는 Kafka 주소 해석 불가 때 `InboxConsumerLoop` 소비 스레드가 끝나는 문제, 다른 하나는 `DeliveryFailure`가 bootstrap 실패를 영구 오류로 분류하는 문제다.
+- 실행 전체: 공동구매 31·attempt 62·PG 69(승인 62/환불 7)·업무 receipt 348. 초과 확보·중복 승인/환불·수량 이중 반영 0, 미완료/HELD/Outbox 적체 0, committed=end, Inbox 파티션 9개 모두 ACTIVE.
+- 의도한 보류와 잔여: B8 통제 무효 원본의 failure UNRESOLVED와 disposition 1건, 미신청 참여와 PAYMENT_OPEN·RECRUITING 회차. 접수 작업의 미완료와 구분한다.
+- B5의 140.72초는 최소 120초 중단 뒤 receipt까지 관찰한 값이다. 정확히 120초 안에 전달에 성공했다는 근거가 아니다. 제품 주기와 임계값은 줄이지 않았다.
+- 현재 상태: 스택 **down**, named volume **8개**와 시작 전 volume **249개** 보존. 활성 fault/proxy/barrier control/자식 JVM/Gradle daemon 없음. A 원본 대사·negative-contracts와 017~019 원본·offset·볼륨도 보존했다.
+- 원본 보존 한계: 세션 2 최초 resume 때의 고정 이름 감사/실패 JSON은 A 당시 바이트를 보장하지 않는다. 이후 현재 상태 파일은 `evidence-history/`에 이전 바이트를 보존한다.
+- 명령:
+  - 재개: `python scripts/check-system.py resume --run a-20261203`
+  - 대사: `python scripts/check-system.py reconcile --run a-20261203`
+  - 경계 감사: `python scripts/check-system.py audit-faults --run a-20261203`
+  - 종료: `python scripts/check-system.py stop --run a-20261203`
+  - 장애 뒤 원복·대사만: `recover-faults --run a-20261203`(PASS를 만들지 않음)
+- 저장 볼륨/topic ID/committed/소유권을 감사한 뒤 **bootstrap disabled**로 재개한다. `activation.json`의 최초 from-origin을 raw Compose에 반복 적용하지 않는다. offset reset/원장 삭제/`down -v`/prune을 하지 않으며, 완료된 A/B를 재주입하지 않는다.
+- 제품 유효 설정은 공동구매와 결제 Outbox 모두 **10000ms/50**, DB pool maximum 5다. 세션 4의 성능 기준은 이 실제 값으로 고정하고, 기준 측정 중에는 튜닝을 섞지 않는다.
+- **세션 4 착수점**
+  1. 최신 PR/main/head CI와 로컬 변경을 확인한다.
+  2. 위 resume으로 감사·재개한다.
+  3. 계획의 세션 4 범위를 따라 k6·120명 대량 fixture·분산/집중 × 2/5/10 RPS 6셀을 새 ID로 측정하고 drain·최종 대사·병목 분석을 한다.
+  4. 성능 개선·동일 조건 재검증·최종 정리는 세션 5로 남긴다.
+- [019 결과](implementation/019-observability-environment.md#final-results)·[018 운영 흐름](implementation/018-operational-recovery-api.md)·[016 업무 흐름](implementation/016-group-purchase-saga.md)의 기존 근거는 새 실행으로 합산하지 않는다. `.tmp/019-baseline/`, `019-user-review/`, `019-ci-fix-20261202/`도 보존했다. 021 최종 CI/재현 문서/도식은 별도 계획이다.
+- PR/push를 수행하면 최종 head/Checks와 당시 상태만 안내하며 CI 완료 대기·반복 조회하지 않는다.

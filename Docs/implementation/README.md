@@ -5,6 +5,7 @@
 | 구분 | 문서 | 상태 |
 |---|---|---|
 | 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~019 로컬 구현·관련 검증·사용자 작성/리뷰 완료 |
+| 구현 중 | [020 전체 흐름·장애·부하 검증 계획](plan/020-full-system-verification.md#execution-summary) · [세션 1/A·세션 2/B1~B7·세션 3/B8~B12 결과·직접 테스트](020-full-system-verification.md) | AI 활성 구현·검증, 직접 작성 제외. [5개 세션](plan/020-full-system-verification.md#session-split) 중 A·B1~B12 완료·다음 세션 4/C 측정, 개선 및 최종 정리 잔여. 최신 실행 상태·다음 작업은 [인계](../handoff.md) 참고 |
 | 완료 구현 | [019 관측 환경 계획](plan/019-observability-environment.md#execution-summary) | **A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. [실제 구현·검증·직접 테스트](019-observability-environment.md) 참고 |
 | 완료 구현 | [018 계획](plan/018-operational-recovery-api.md#execution-summary) · [결과·핵심 6개·직접 테스트](018-operational-recovery-api.md) | 추천 구성·A/B/C 로컬 구현. **핵심 6개 사용자 작성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. 새 공동구매 55개와 별도 018 제품 검증 성공; 재사용/미실행 조합은 결과 참고. PR #19 병합 확인, 최신 원격 상태는 인계 참고 |
 | 완료 구현 | [017 알림 계획](plan/017-notification-domain.md#execution-summary) · [결과·핵심 6개·직접 테스트](017-notification-domain.md) | 핵심 6개 사용자 작성·묶음 리뷰·관련 재검증·임시 표식 정리 완료. 사용자 Java 23·SQLite 6 새 실행, 동일 제품의 기존 16묶음/37 receipt 근거 재사용 |
@@ -83,6 +84,8 @@
 ## 핵심 코드 직접 작성
 
 2026-11-04 사용자 요청. AI가 핵심 코드의 동작하는 기준 구현을 먼저 작성·검증하고, 해당 코드를 같은 파일의 참고 주석으로 전환한다. 사용자는 주석을 보며 표시된 실행 구간에 직접 따라 작성한다. 대상 선정과 파일·클래스·메서드·작성 위치·순서는 AI가 안내하며, 사용자가 지정한 범위가 있으면 우선한다. 이 방식의 합의만으로 미확정 설계의 채택이나 구현 착수를 뜻하지 않는다.
+
+2026-12-02 사용자 예외: [020 전체 검증](plan/020-full-system-verification.md#execution-summary)은 **사용자 직접 작성을 제외**하고 AI가 활성 구현·검증·관련 재검증을 완료한다. 참고 정답 주석·LEARN 입력 위치·작성 대기 예외를 만들지 않는다. 020의 5개 세션과 완료 기준은 해당 계획을 따르며 사용자 직접 테스트 방법·학습 문서는 유지한다. 다른 단계의 기본 정책은 유지한다.
 
 ### 진행 순서
 

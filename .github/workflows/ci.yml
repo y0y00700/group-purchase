@@ -159,6 +159,9 @@ jobs:
       - name: CI infrastructure failure and notification audit regression contracts
         run: python3 -m unittest discover -s scripts -p 'test_ci_*.py' -v
 
+      - name: Full system ledger missing duplicate empty and offset regression contracts
+        run: python3 -m unittest discover -s scripts -p 'test_system_verification.py' -v
+
       - name: Build and test with notification receiver
         run: python3 scripts/ci-gradle.py build --no-daemon
 
@@ -229,7 +232,9 @@ jobs:
         run: python3 scripts/prepare-ci-secrets.py
 
       - name: Validate Compose definition
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -p group-purchase-020-ci -f compose.yml -f infrastructure/verification/compose-020.yml config --quiet
 
       - name: Build and start ten services and topic initialization
         run: docker compose up --build --wait --wait-timeout 240
