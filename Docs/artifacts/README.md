@@ -1,6 +1,6 @@
 # 설계 산출물
 
-현재 ERD·SA·인프라 도식은 작성 대기다. 실제 산출물을 만들 때 필요한 디렉터리를 생성한다.
+현재 ERD·SA·인프라 도식은 작성 대기다. [021 최종 도식 계획](../implementation/plan/021-ci-and-reproducibility.md#diagrams)에 실제 migration·라우트·Compose 기준의 범위와 검증을 정리했다(설계 작성 완료·검토 대기). 편집 원본 Mermaid `.mmd`와 열람용 SVG를 추천하며 실제 산출물을 만들 때 필요한 디렉터리를 생성한다.
 
 <a id="erd"></a>
 
