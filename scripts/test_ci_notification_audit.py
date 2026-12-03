@@ -30,6 +30,35 @@ def bounded_wait(check, **_):
     raise AssertionError('Timed out: audit has not reconciled')
 
 
+class NotificationCommitBoundaryTests(unittest.TestCase):
+    def metadata(self):
+        return [dict(topicId='topic', partitions=3),
+                dict(partition=0, begin=0, end=7), dict(partition=1, begin=2, end=9), dict(partition=2, begin=0, end=0),
+                dict(partition=0, committed=7), dict(partition=1, committed=5)]
+
+    def test_range_rows_do_not_become_committed_rows_and_other_partitions_do_not_hide_the_source(self):
+        self.assertEqual(dict(partition=1, sourceOffset=5, begin=2, end=9, committed=5),
+                         notification.uncommitted_source(self.metadata(), 1, 5))
+
+    def test_commit_past_crash_source_still_fails(self):
+        with self.assertRaisesRegex(AssertionError, 'committed beyond'):
+            notification.uncommitted_source(self.metadata(), 1, 4)
+
+    def test_missing_group_commit_is_preserved_as_unknown_not_fabricated_zero(self):
+        metadata = [r for r in self.metadata() if 'committed' not in r]
+        self.assertIsNone(notification.uncommitted_source(metadata, 1, 5)['committed'])
+
+    def test_missing_partition_range_cannot_pass(self):
+        metadata = [r for r in self.metadata() if r.get('partition') != 1 or 'committed' in r]
+        with self.assertRaisesRegex(AssertionError, 'Missing Kafka range'):
+            notification.uncommitted_source(metadata, 1, 5)
+
+    def test_source_outside_retained_history_cannot_pass(self):
+        for offset in (1, 9):
+            with self.subTest(offset=offset), self.assertRaisesRegex(AssertionError, 'outside retained'):
+                notification.uncommitted_source(self.metadata(), 1, offset)
+
+
 class NotificationAuditTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

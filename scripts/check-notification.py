@@ -24,6 +24,18 @@ spec.loader.exec_module(saga)
 wait = saga.wait
 
 
+def uncommitted_source(metadata, partition, offset):
+    # Range rows and consumer-group commit rows are separate KafkaTool records.
+    ranges = {r['partition']: r for r in metadata if 'begin' in r and 'end' in r}
+    committed = {r['partition']: r['committed'] for r in metadata if 'committed' in r}
+    assert partition in ranges, 'Missing Kafka range for committed Inbox source'
+    source = ranges[partition]
+    assert source['begin'] <= offset < source['end'], 'Committed Inbox source is outside retained Kafka history'
+    position = committed.get(partition)
+    assert position is None or position <= offset, 'Kafka committed beyond the Inbox crash source'
+    return dict(partition=partition, sourceOffset=offset, begin=source['begin'], end=source['end'], committed=position)
+
+
 class Verification(saga.Verification):
     def __init__(self, args):
         super().__init__(args)
@@ -243,9 +255,9 @@ class Verification(saga.Verification):
         wait(lambda: marker.exists(), seconds=90, label='DB committed before Kafka commit')
         assert child.wait(timeout=20) == 71
         record = self.rows(f"SELECT partition,offset_value FROM app.inbox_processed_messages WHERE business_id='{ident}'", 'notification')[0]
-        offsets = self.kafka('metadata', 'gp.notification.requests.v1', '--group', 'notification-service.requests.v1')[1:]
-        committed = {r['partition']: r['committed'] for r in offsets}
-        assert committed.get(record['partition'], 0) <= record['offset_value']
+        metadata = self.kafka('metadata', 'gp.notification.requests.v1', '--group', 'notification-service.requests.v1')
+        boundary = uncommitted_source(metadata, record['partition'], record['offset_value'])
+        (self.output / 'inbox-offset-before-commit.json').write_text(json.dumps(boundary, indent=2))
         self.delivery_switch(True)
         self.audit('actual Kafka consumer JVM halts after Inbox commit before offset commit then replays once')
         assert self.sql(f"SELECT count(*) FROM app.notifications WHERE id='{ident}'", 'notification') == '1'

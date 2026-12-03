@@ -951,3 +951,121 @@ python scripts/check-system.py stop --run r5-20261204
 - **원격 상태**: 2026-12-04 사용자 요청으로 브랜치 `feat/full-system-verification-a`를 push하고 main 대상 [PR #21](https://github.com/y0y00700/group-purchase/pull/21)을 생성했다. 제품 코드 변경 없이 기존 유효한 검증 근거를 재사용하고 문서 링크/공백·보존 Java XML을 확인했다. 최신 head의 원격 검증은 [Checks](https://github.com/y0y00700/group-purchase/pull/21/checks)를 따르며, 게시 후 CI 완료 대기/반복 조회는 하지 않는다.
 - **보존**: `a-20261203`·`r5-20261204` 모두 stop 상태이고, 각 named volume 8개와 원본·실패 기록·offset·원장을 보존했다.
 - **다음**: 021(CI 확장·재현 문서·도식) 상세 계획.
+
+<a id="ci-fix"></a>
+
+## PR #21 CI 실패 수정 · 2026-12-04
+
+사용자의 CI 종료 대기 요청에 따라 head `6e9c1ea`의 [실행 47180370880](https://github.com/y0y00700/group-purchase/actions/runs/47180370880)이 모두 끝날 때까지 확인했다. 최종은 **4개 성공·2개 실패**다. 알림과 Saga의 실패 로그·artifact는 `.tmp/020/ci-47180370880/`에 보존했다. 이번 수정은 사용자 요청에 따라 기존 PR #21에 추가한다.
+
+### 원인과 수정
+
+| 실패 | 확인한 원인 | 실제 수정 |
+|---|---|---|
+| [알림 제품/복구](https://github.com/y0y00700/group-purchase/actions/runs/47180370880/job/144517623010) | `KafkaTool`이 토픽 헤더·파티션 begin/end·그룹 committed를 별도 행으로 출력하는데 기존 Python이 모든 행의 committed를 읽어 KeyError 발생 | [uncommitted_source](../../scripts/check-notification.py)가 행 종류를 구분한다. 원본 파티션·보존 범위·원본을 넘지 않는 commit을 검증하고 `inbox-offset-before-commit.json`에 저장. 커밋 기록 부재는 null로 보존하며 임의의 0을 만들지 않음 |
+| [Saga 재시작](https://github.com/y0y00700/group-purchase/actions/runs/47180370880/job/144517623924) | 마지막 공동구매 제품 재시작 뒤 Gateway의 보호 GET이 100초 내 복구되지 않음. 별도 실제 재현에서 Docker DNS/직접 readiness/Eureka는 새 IP의 UP을 반환하지만 Gateway TCP는 이전 IP로 SYN_SENT를 반복함을 확인 | [Gateway HTTP 클라이언트](../../infrastructure/api-gateway/src/main/java/com/example/apigateway/ApiGatewayApplication.java)의 DNS 캐시 최대 TTL을 30초로 제한. [재시작 검증](../../scripts/check-saga.py)은 readiness·현재 인스턴스 Eureka UP·보호 GET 200/REFUNDED를 공통 180초 상한에서 확인하고 단계별 증거 저장 |
+
+DNS 수정 전 재현은 서비스의 현재 주소 **172.18.0.17**, Gateway의 실제 연결 시도는 **172.18.0.18:8080**이었다. 이는 이 로컬 전용 프로젝트에서 관측한 주소이며 원격 runner의 IP라고 주장하지 않는다. `restart-network-observations.jsonl`에서 SYN_SENT와 현재 Docker IP를 대조할 수 있고, `products/failure-paths.json`은 직접 readiness/ping 200·Eureka UP·Gateway ping 502를 함께 보존한다. 원래 100초 판정의 실패도 `products.log`에 남겼다.
+
+수정은 DNS 응답의 더 짧은 TTL을 존중한다. 자동 재시도·리다이렉트·연결/응답 제한시간·업무/멱등성·Outbox 제품 설정은 바꾸지 않았다. DNS API 의미는 [Reactor Netty 공식 설명](https://projectreactor.io/docs/netty/release/api/reactor/netty/transport/NameResolverProvider.NameResolverSpec.html)을 확인하고 현재 의존성으로 컴파일/제품 실행했다. 180초 검증 상한은 기존 `check-discovery.py`와 005의 발견/캐시 검증 기준에 맞춘 것으로, DNS 결함 수정과 구분한다. Gateway를 재시작해 캐시를 지워 통과시키지 않는다.
+
+### 이번에 새로 실행한 검증
+
+전용 프로젝트 `group-purchase-017-ci-020-fix-20261204`, 증거 `.tmp/020/ci-fix-20261204/`를 사용했다. 기존 017~020 프로젝트·원본·offset·볼륨은 초기화하지 않았다. 실제 제품 재현은 기존 016/017 CI 검증기의 1초 Outbox 설정을 그대로 사용했으며, 020 부하 기준의 10000ms/50 측정 결과와 섞지 않는다.
+
+| 검사 | 새 실행 결과 |
+|---|---|
+| Gateway 전체 Java 테스트·bootJar | **20개 성공**, 실패/오류/skip 0. 수정 Gateway 이미지 재빌드/배포 |
+| `test_ci_*.py` | **24개 중 23개 성공·환경별 skip 1개**. 혼합 metadata/안전한 commit·현재 인스턴스/단계별 복구·미복구/권한/잘못된 업무 상태 실패를 포함 |
+| 020 도구 회귀 | **62개 성공**, 실패/skip 0 |
+| 제품/probe 빌드 | member·공동구매·결제·알림 제품 및 두 probe 빌드 성공. 20개 task 중 실행 1개/UP-TO-DATE 19개를 새 Java 테스트로 세지 않음 |
+| 실제 알림 Inbox 종료 경계 | DB 커밋 후 Kafka 커밋 전 종료, source partition 1/offset 0·begin 0/end 1·committed 0 확인. 재전달 후 알림 원장 1회 반영·생산/DB/SQLite 대사 성공 |
+| DNS 수정 전 실제 재현 | 정상 알림/결제·두 구매 JVM·승인/환불 EOF·Kafka/PG/DB 복구 뒤 기존 마지막 재시작 100초 timeout 재현. 이전 IP로 연결하는 TCP 증거 보존 |
+| DNS 수정 후 강제 주소 변경 | 실제 IP를 **.17 → .18**로 바꿔 **66.217초**에 보호 GET 200/REFUNDED와 원래 PG 원장 복구 |
+| 이어진 일반 제품 재시작 | **84.398초**에 같은 보호 응답·기존 환불/수량 대사 성공. 두 검증 동안 Gateway container ID/StartedAt 동일을 확인 |
+| 최종 알림 대사 | 생산 의뢰·알림 DB·SQLite receipt **105건** 일치 |
+
+강제 IP 변경은 이 전용 프로젝트에서 중단한 서비스의 이전 IP를 임시 Python 컨테이너가 점유하도록 해 새 IP 배정을 보장했다. 해당 컨테이너는 제거했고 제품/원장/볼륨은 보존했다. 별도 복구 검증에 필요한 계정은 이 프로젝트에서 생성한 구매자 한 명만 로컬 관리 도구로 암호를 재설정해 실제 세션/CSRF로 로그인했다. 자격 증명은 명령 인자·검증 원장에 남기지 않았다.
+
+`verification-manifest.json`에 소스/제품 JAR 해시·이미지/컨테이너·Java XML 집계·두 복구 관찰·최종 알림 대사를 저장했다. 재시작 관찰은 `restart-fixed/restart-1.json`, `restart-2.json`이 원본이고, 공유 `results.json`은 뒤의 알림 대사가 갱신하므로 두 종류를 구분해 집계했다. 앞선 집계 파일도 `verification-manifest-before-summary-fix.json`에 남겼다. 수정 전 Saga 소스와 로드 시점은 `baseline-check-saga.py`·`baseline-source.json`에 보존해 편집 중인 현재 소스의 traceback 표시와 구분한다.
+
+실제 명령/로그:
+
+```powershell
+.\gradlew.bat :member-service:bootJar :group-purchase-service:bootJar :payment-service:bootJar :payment-service:paymentProbeJar :notification-service:bootJar :notification-service:notificationProbeJar --no-daemon
+.\gradlew.bat :api-gateway:test :api-gateway:bootJar --no-daemon
+python -m unittest discover -s scripts -p 'test_ci_*.py' -v
+python -m unittest discover -s scripts -p test_system_verification.py -v
+# 전용 프로젝트 전체 기동과 수정 Gateway build/up, 실제 경계/재시작 검증은
+# .tmp/020/ci-fix-20261204/{prepare,products,gateway-image,gateway-deploy,restart-fixed}.log
+# source/이미지/결과는 verification-manifest.json, 종료/보존은 stopped.json
+```
+
+이번 변경에서 020 전체 Java 355개·장기 관측·B1~B12 전체·k6 12셀을 다시 실행했다고 표시하지 않는다. 기존 Outbox 성능 수치는 해당 측정 소스/이미지의 근거를 재사용한다. 두 Linux CI job의 전체 lifecycle을 수정 후 새 원격 head에서 모두 성공했다고도 미리 표시하지 않는다. 최종 원격 상태는 [PR #21 Checks](https://github.com/y0y00700/group-purchase/pull/21/checks)를 따른다.
+
+### 재시작 뒤 보호 조회 흐름
+
+```mermaid
+sequenceDiagram
+    participant U as 구매자
+    participant G as Gateway
+    participant M as 회원 서비스
+    participant MD as 회원 DB
+    participant E as Eureka
+    participant D as Docker DNS
+    participant S as 공동구매 서비스
+    participant DB as 공동구매 DB
+    U->>G: GET /api/participations/mine/{id}, 세션 Cookie
+    G->>M: 내부 인증 확인
+    M->>MD: 세션·회원 조회
+    MD-->>M: 유효 회원
+    M-->>G: 검증된 신원
+    G->>E: 발견 캐시 갱신 시 인스턴스 조회
+    E-->>G: 현재 호스트·포트·UP
+    G->>D: DNS 캐시 만료 시 현재 IP 조회
+    D-->>G: 서비스 IP
+    alt 새 주소로 연결 가능
+        G->>S: GET 전달, 내부 credential·검증된 신원
+        S->>DB: 소유 참여·환불 상태 조회
+        DB-->>S: REFUNDED
+        S-->>G: 200
+        G-->>U: 200, 기존 환불 상태
+    else 이전 주소가 캐시에 남은 구간
+        G-xS: 이전 IP 연결 실패 또는 timeout
+        G-->>U: 502 또는 504
+        Note over U,G: DNS 캐시 최대 30초, 검증기는 다음 GET에서 실제 복구 확인
+    end
+```
+
+권한 실패는 기존 401/403 계약을 유지하며 재시작 대기로 숨기지 않는다. 검증기는 readiness·현재 등록이 준비되지 않은 구간과 보호 GET의 502/503/504를 기록하고, 상한 초과나 200의 업무 상태 변경도 실패한다. 재시작 중 인스턴스가 없으면 기존 Gateway 계약의 503일 수 있다.
+
+### 사용자 직접 테스트와 종료
+
+준비 사항은 020 기본 직접 테스트와 같다. 저장소 루트·JDK 21·Python 3.12+·Docker Desktop Linux 엔진, 기존 방식으로 주입한 `secrets/`와 기본 포트가 필요하다. 기존 020 run은 stop 상태로 유지하고 아래 새 프로젝트를 한 번에 하나씩 실행한다.
+
+빠른 회귀 명령은 위의 Gateway Java/두 Python 검사다. 실제 전체 CI 재현 전에는 위 제품/probe Gradle 빌드 명령도 한 번 실행한 뒤 아래 절차를 사용한다. **이번 AI 새 실행은 위 표의 실패 경계/주소 변경 검증이며, 아래 두 전체 CLI 조합의 새 실행으로 합산하지 않는다.**
+
+```powershell
+Set-Location 'C:\Users\권민혁\Desktop\공부\개인프로젝트\group-purchase'
+$ciFixCases = @(
+    @{ project = 'group-purchase-017-user-ci-' + (Get-Date -Format 'yyyyMMdd-HHmmss'); script = 'scripts/check-notification.py' },
+    @{ project = 'group-purchase-016-user-ci-' + (Get-Date -Format 'yyyyMMdd-HHmmss'); script = 'scripts/check-saga.py' }
+)
+foreach ($case in $ciFixCases) {
+    $ciFixCompose = @('-p', $case.project, '-f', 'compose.yml', '-f', 'infrastructure/pg-mock/compose-verification.yml', '-f', 'infrastructure/notification-mock/compose-verification.yml')
+    try {
+        docker compose @ciFixCompose up --build --wait --wait-timeout 300
+        if ($LASTEXITCODE -ne 0) { throw 'CI 재현 준비 실패: 해당 실행 증거와 볼륨을 보존한다' }
+        python $case.script --project $case.project --lifecycle --output ".tmp/020/user-ci/$($case.project)"
+        if ($LASTEXITCODE -ne 0) { throw 'CI 재현 실패: 원본과 복구/재시작 진단을 확인한다' }
+    } finally {
+        docker compose @ciFixCompose down
+    }
+}
+```
+
+정상은 알림 커밋 경계 JSON의 committed ≤ sourceOffset 또는 null, 원본 begin ≤ sourceOffset < end와 알림 1회 반영이다. Saga 마지막에는 `restart-route-recovery.json`에 현재 인스턴스 UP·보호 응답 200/REFUNDED가 남고 원래 PG/수량 대사를 통과해야 한다. commit이 원본을 넘거나 원본이 사라지면 즉시 실패하며, 계속되는 Gateway 장애는 180초 상한 뒤 실패한다. lifecycle은 장시간 실제 장애를 주입하므로 중단하면 해당 프로젝트의 의존성과 제품을 복구하고 저장한 활성화/진행을 감사한다. 종료는 해당 프로젝트의 `down`으로 볼륨을 보존하며 `down -v`·prune·offset reset을 하지 않는다.
+
+[DNS/서비스 발견 적용 설명](../explanations/api-gateway.md) · [메타데이터/원장 대사 설명](../explanations/full-system-verification.md)
+
+전용 검증 스택은 `down`으로 종료했다. `stopped.json`에서 named volume 8개와 종료 전에 존재한 모든 볼륨의 보존·해당 프로젝트 컨테이너 0개를 확인한다. 임시 IP 점유 컨테이너·proxy·검증 자식 JVM을 정리했고 Gradle daemon도 종료했다.
