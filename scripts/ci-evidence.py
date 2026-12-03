@@ -168,7 +168,8 @@ def collect(job, output, includes, required, job_status=None, suite=None, root=R
                 reason=('not-generated-after-' + job_status) if failed else ('required-empty' if label in required else 'optional-empty'),
                 excludedCandidates=len(matched)))
     blocking = [m for m in index['missing'] if m['reason'] == 'required-empty']
-    index['result'] = 'incomplete' if blocking else 'complete'
+    # Required evidence absent after a failed job is still incomplete; only the exit status differs.
+    index['result'] = 'incomplete' if any(m['required'] for m in index['missing']) else 'complete'
     (output / 'evidence-index.json').write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding='utf-8')
     return index, (2 if blocking else 0)
 
@@ -223,7 +224,9 @@ def verdict(run_dir, suite):
         after = False
         if latest:
             stamp = datetime.strptime(latest.parent.name[len('manual-'):], '%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc)
-            after = all(c and datetime.fromisoformat(c) <= stamp for c in completed)
+            # The manual directory name has whole-second resolution and the next phase can start
+            # within the same second as the last case completion (local run ci-local-r-20261204).
+            after = all(c and datetime.fromisoformat(c).replace(microsecond=0) <= stamp for c in completed)
         check('final stable reconciliation after B1/B5/B9', bool(latest) and stable(latest) and after,
               None if latest else 'no b/manual-*/reconciliation-final.json')
     scope = dict(A=True, faults=list(RECOVERY_CASES) if suite == 'recovery' else [],

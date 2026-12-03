@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -40,6 +41,8 @@ def main(argv=None):
     parser.add_argument('--suite', required=True, choices=('functional', 'recovery'))
     parser.add_argument('--run', required=True, help='new lowercase slug, e.g. ci-<run_id>-<attempt>')
     args = parser.parse_args(argv)
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,39}', args.run):
+        parser.error('Run must be a lowercase slug (1..40 characters)')  # before any directory is created
     run_dir = ROOT / '.tmp' / '020' / args.run
     if (run_dir / 'manifest.json').exists():
         parser.error('Run already exists; the manual suite always starts a new dedicated run')

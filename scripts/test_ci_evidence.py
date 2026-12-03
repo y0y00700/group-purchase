@@ -81,7 +81,7 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(written['result'], 'incomplete')  # index is still produced for upload
         self.out = Path(self.tmp.name) / 'stage-2'
         index, status = self.run_collect([('tests', 'build/**/*.xml')], ['tests'], 'failure')
-        self.assertEqual((status, index['missing'][0]['reason']), (0, 'not-generated-after-failure'))
+        self.assertEqual((status, index['result'], index['missing'][0]['reason']), (0, 'incomplete', 'not-generated-after-failure'))
 
     def test_only_excluded_candidates_still_count_as_empty(self):
         index, status = self.run_collect([('accounts', '.tmp/run/b/*')], ['accounts'], 'success')
@@ -145,6 +145,11 @@ class VerdictTests(unittest.TestCase):
         ok, failures = self.failed(run, 'recovery')
         self.assertTrue(ok, failures)
         self.assertEqual(evidence.verdict(run, 'recovery')['scope']['faults'], ['B1', 'B5', 'B9'])
+        add_case(run, 'B9', completed='2026-12-04T01:05:00.233000+00:00')  # same second as the final directory
+        self.assertTrue(self.failed(run, 'recovery')[0])
+        add_case(run, 'B9', completed='2026-12-04T01:05:01+00:00')
+        self.assertIn('final stable reconciliation after B1/B5/B9', self.failed(run, 'recovery')[1])
+        add_case(run, 'B9')
         add_case(run, 'B2')
         self.assertIn('recovery suite ran exactly B1/B5/B9', self.failed(run, 'recovery')[1])
 
@@ -180,6 +185,9 @@ class SuiteTests(unittest.TestCase):
             write(Path(tmp) / '.tmp/020/old/manifest.json', {})
             with self.assertRaises(SystemExit):
                 suite.main(['--suite', 'functional', '--run', 'old'])
+            with self.assertRaises(SystemExit):
+                suite.main(['--suite', 'functional', '--run', 'Bad_Slug'])
+            self.assertFalse((Path(tmp) / '.tmp/020/Bad_Slug').exists())
 
 
 if __name__ == '__main__':
