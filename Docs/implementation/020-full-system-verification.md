@@ -577,3 +577,312 @@ python scripts/check-system.py stop --run a-20261203
 3. [계획의 세션 4 범위](plan/020-full-system-verification.md#session-split)에 따라 k6·120명 대량 fixture·분산/집중 2/5/10 RPS 6셀 측정을 새 ID로 추가한다. A/B를 재주입하거나 원장·offset·볼륨을 초기화하지 않는다.
 
 성능 개선·동일 조건 재검증·최종 정리는 세션 5로 남긴다. 외부 통지·HA·사용자 새 run 조합은 전수 검증으로 표시하지 않는다.
+
+
+<a id="session-4"></a>
+
+## 세션 4 — C 측정: k6 분산/집중 6셀·최종 대사·병목 분석
+
+2026-12-03 KST. **세션 4 완료(6셀 유효 측정·최종 대사 통과), 전체 020은 구현 중**이다. 세션 3 종료 커밋 `ff22ff1`(main `1d34020` 위 2커밋)과 기존 스택·볼륨을 그대로 이어받았다. 원격 PR/main CI는 착수 시점에 다시 조회하지 않았다. 세션 5 진행 중(2026-12-04 KST)에 PR #20 merged, main `1d34020` [CI 성공](https://github.com/y0y00700/group-purchase/actions/runs/46904292434), 로컬 브랜치 미push 상태를 확인했다. 기준 측정 중에는 제품 코드·설정을 바꾸지 않았다.
+
+### 구현
+
+- [k6 결제 접수 스크립트](../../scripts/k6/payment-admission.js)
+  - `grafana/k6:2.3.0` 이미지를 프로젝트 네트워크에서 `--cpus 2`로 실행하고 `http://api-gateway:8000`에 요청한다.
+  - 준비 운동 2분과 측정 5분은 별도 `constant-arrival-rate` scenario·cohort다. `preAllocatedVUs=maxVUs=100`, HTTP timeout 5초다.
+  - iteration 하나는 미리 배정한 서로 다른 참여에 결제 접수 POST를 한 번만 보낸다. 재시도·sleep·결과 대기는 없다.
+  - 응답 계약: 202, `Location`=`detailPath`, `Cache-Control: no-store`, attempt 상세 경로.
+  - 측정 cohort threshold: p95<500ms, 예상 밖 오류<1%, `dropped_iterations==0`.
+  - URL 태그는 고정 이름으로 바꿔 동적 ID가 메트릭 라벨이 되지 않게 한다.
+  - 원장 줄에는 순번·cohort·상태·시각만 남긴다. cookie·CSRF·계정은 남기지 않는다.
+- [부하 실행기](../../scripts/verification020/load.py)(`check-system.py load`)
+  - 준비: 구매자 120명과 판매자 1명의 계정 풀을 쓴다. 셀마다 새 공동구매를 만들고 120%를 모집한 뒤 결제 회차를 열고 준비 안내 배출까지 마친다. 이어서 조용한 상태(Outbox·미완료 0, offset committed=end)를 확인한 뒤 k6를 시작한다.
+  - 측정 중 상태 관찰은 15초 고정 주기다. SQL 적체, `docker stats`, Prometheus Hikari·CPU·heap·HTTP p95를 기록한다.
+  - 결제 결과 관찰자도 함께 돈다. 대상별 2초 이상, 전체 20rps 이하이며 가장 오래 읽지 않은 대상을 먼저 읽는다.
+  - 유입이 끝나면 drain을 기다린다. 상한은 15분이고, 넘으면 잔여를 저장한 뒤 최대 60분을 더 관찰한다. 30초 간격의 두 대사가 일치하면 종결한다.
+- 시간 측정
+  - 완료 시간은 DB의 `accepted_at → result_applied_at`이다.
+  - 접수 지연은 k6 원장에서 잰다.
+- 판정은 유효성을 먼저 본다. 발행=계획, 중복·누락·고갈 0, dropped 0이면 유효하다.
+
+  | 셀 | 판정 |
+  |---|---|
+  | 기준 2RPS | MET / NOT_MET |
+  | 증가 부하 | 불변식·drain 결과에 따라 INVARIANTS_HELD / INVARIANT_OR_DRAIN_FAILURE |
+  | 무효 | INVALID_LOAD |
+
+- [대사기](../../scripts/verification020/reconcile.py): 응답이 유실된 접수는 같은 멱등 키 조회로 확인한다(`RESOLVED`). 이 접수를 202와 같은 접수로 인정한다.
+- [실행기 진입점](../../scripts/verification020/runtime.py)
+  - `load --cell/--retry-failed/--improved`를 추가했다.
+  - 실행 소스 해시에 k6 스크립트를 넣었다.
+  - Kafka metadata 읽기 상한을 20→90초로 늘렸다. 읽기가 불완전하면 여전히 실패한다.
+- Python 회귀를 50→**62개**로 늘렸다(RESOLVED 대사 2, 부하 판정·경계 iteration·분포·오류 분류).
+- 계정·fixture 비밀은 Git 제외 `.tmp`의 `c/accounts.local.json`, `c/<cell>/k6-fixture.local.json`에만 둔다.
+
+### 셀 설계
+
+| 유입 | 요청(2분+5분) | 분산 | 집중 |
+|---|---:|---|---|
+| 2 RPS | 840 | 공동구매 20개 × 기준 50(모집 60) | 1개 × 기준 1000(모집 1200) |
+| 5 RPS | 2100 | 20 × 120(144) | 1 × 2400(2880) |
+| 10 RPS | 4200 | 20 × 240(288) | 1 × 4800(5760) |
+
+- 수량 1, 단가 1000원이다. 구매자 한도는 기준의 1/10이다.
+- 분산 셀은 공동구매를 라운드로빈으로 배정한다.
+- 모든 셀이 새 업무 ID를 쓰고, A/B 원본을 다시 주입하지 않는다.
+
+### 사전 점검과 실행기 보정
+
+- **`pre` 셀**(10RPS·공동구매 1개·기준 400·10초+20초)
+  - 결과: 발행 300/300, 중복·누락 0, 오류 0, 완료 p95 40.4초.
+  - k6 2.3.0은 scenario 종료 경계에서 iteration 1개를 더 시작한다. 당시 분류로는 exhausted=2가 되어 `INVALID_LOAD`로 보존했다.
+  - 이 iteration은 요청을 보내지 않는다. 이후 `beyondPlanUnsent`로 실제 고갈과 분리하고 회귀를 추가했다. 기존 `pre` 결과는 재판정하지 않았다.
+- **조용한 상태 확인 결함**: 첫 시도는 committed를 end 행에서 읽어 항상 실패했다. 계정·업무 데이터를 만들기 전에 중단했고(`c/harness-adjustment-precheck-1.json`), committed 행을 읽도록 고쳤다.
+- **그 밖의 보정**
+  - k6 계약의 `detailPath` 기대값을 참여 경로에서 attempt 경로로 고쳤다.
+  - 관찰자가 대상을 건너뛸 때마다 sleep해 지연 p95가 46초였다. 이를 고쳤다.
+  - 15초 관찰 주기가 약 23초로 밀렸다. 고정 주기로 고쳤다.
+  - 계정 121개 생성에 962.8초가 걸렸다(`c/accounts-cost.json`).
+- **dist-10 종료 단계 실패**
+  - 원인: attempt UUID 4,200개를 psql 인자 하나로 넘겨 128KiB를 넘었다(exit 126, `failure-load-20261203T145938.json`).
+  - 측정·drain 결과는 이미 저장돼 있었다. 공동구매 ID로 조회하도록 고친 뒤, `DRAINED` 상태에서 종료 단계만 이어서 완료했다.
+
+<a id="finding-round-open-504"></a>
+
+### 발견: 대규모 결제 회차 개시가 Gateway 5초를 넘음 (합의 필요, 미수정)
+
+- **현상**: conc-10 준비에서 5,760번째 참여 요청이 **Gateway 504**(5,109ms)를 받았다. 서버는 이미 커밋했다.
+  - 회차 PAYMENT_OPEN, 참여 5,760, PAYMENT_OPENED 안내 5,760건이 모두 생성됐다.
+  - 근거: `c/finding-round-open-504.json`, `c/conc-10-prep-gateway-504.log`.
+- **원인**: [JdbcSaga](../../services/group-purchase-service/src/main/java/com/example/grouppurchase/saga/infrastructure/JdbcSaga.java)가 마지막 참여 요청 트랜잭션 안에서 회차를 열며 모든 안내와 Outbox 행을 쓴다. Gateway `response-timeout`은 5초(`config-repo/api-gateway.yml`)다.
+- **영향**: 데이터 불변식은 깨지지 않았다. 같은 멱등 키로 다시 요청하면 커밋된 원본을 돌려준다.
+- **실행기 대응**
+  - fixture `call()`이 502/503/504를 같은 멱등 키로 재시도하고, 각 재시도를 `c/fixture-retries/`에 남긴다.
+  - 실패한 준비는 drain·대사 후 `c/failed/conc-10-8057a12bd2`에 보존했다. 새 ID로 다시 측정했다.
+  - 재측정 준비에서도 504가 한 번 재발했고 재시도로 처리됐다(15:27:24Z).
+- **대안**
+  - (a) 회차 개시 안내를 요청 밖의 내구성 작업으로 나눠 배치 생성한다.
+  - (b) Gateway timeout을 늘린다. 문제를 숨길 뿐이다.
+  - (c) 한계로 문서화한다.
+- (a)는 Saga가 안내를 원자적으로 만드는 시점을 바꾸는 정책 변경이다. 사용자 합의 전에는 구현하지 않는다.
+
+### 측정 결과(제품 기본값: Outbox 10000ms/50, DB pool 5)
+
+모든 셀이 유효하다.
+
+- 발행=계획이고 중복·누락·고갈·`dropped_iterations`는 0이다.
+- 예상 밖 오류·미완료·대사 오류도 0이다(30초 안정).
+- 응답 유실(RESOLVED)과 업무 거절도 0이다.
+- 경계 iteration은 셀마다 2개이며 요청을 보내지 않았다.
+
+| 셀 | 판정 | 접수 p50/p95/p99 ms | 완료 p50/p95/p99/max 초 | drain 초 | 준비 초(안내 배출) |
+|---|---|---|---|---:|---|
+| dist-2 | **MET** | 17.7 / 22.6 / 26.8 | 7.3 / 11.8 / 14.1 / 15.8 | 24.1 | 295.3 (285.3) |
+| conc-2 | **MET** | 17.2 / 22.9 / 28.8 | 10.1 / 14.4 / 14.8 / 14.9 | 24.1 | 273.0 |
+| dist-5 | INVARIANTS_HELD | 16.9 / 23.2 / 29.4 | 29.6 / 39.5 / 41.7 / 43.3 | 40.6 | 657.7 |
+| conc-5 | INVARIANTS_HELD | 17.0 / 22.9 / 29.8 | 27.3 / 37.0 / 39.2 / 40.6 | 40.5 | 658.9 |
+| dist-10 | INVARIANTS_HELD | 17.3 / 25.8 / 33.8 | 330.6 / 488.9 / 501.9 / 509.5 | 526.9 | 1313.7 (1263.5) |
+| conc-10 | INVARIANTS_HELD | 16.8 / 23.7 / 30.8 | 328.6 / 490.2 / 504.6 / 506.8 | 510.7 | 1336.2 (1283.0) |
+
+- **기준 2RPS** 두 셀은 접수 p95<500ms, 오류<1%, 완료 p95≤120초, 불변식 0을 모두 충족했다.
+- **5RPS**는 완료 p95가 120초 안이다.
+- **10RPS**는 접수는 빠르지만 완료 p95가 약 490초로 포화된다. 증가 부하는 목표 통과를 강제하지 않는다.
+- **관찰자 지연**: 10RPS 결과 관찰자는 20rps 상한에 걸려 관찰 지연 p95가 77.6/83.2초였다. 완료 시간은 관찰자가 아닌 DB 시각으로 재므로 판정에는 영향이 없다.
+- **누적 대사**(conc-10 후): 공동구매 96, 결제 시도 14,642, receipt 26,268, PG 14,649. 초과 확보·중복 승인/환불·수량 이중 반영은 0이다.
+
+### 병목 분석
+
+[`analyze_load.py`](../../scripts/verification020/analyze_load.py)는 저장된 관찰만 읽어 `c/bottleneck-analysis.json`을 만든다.
+
+| 셀 | GP Outbox 최고 | 유입 중 증가/s | 이후 감소/s | 결제 Outbox 최고 | Hikari 대기 최고 | CPU 중앙값 postgres / GP / gateway / kafka % |
+|---|---:|---:|---:|---:|---:|---|
+| dist-5 | 133 | 0.26 | 0.87 | 72 | 0 | 21.4 / 9.7 / 7.4 / 5.2 |
+| conc-5 | 159 | 0.29 | 3.48 | 50 | 0 | 17.4 / 10.7 / 7.3 / 5.9 |
+| dist-10 | 2253 | 5.41 | 4.53 | 50 | 0 | 22.2 / 13.3 / 9.2 / 3.4 |
+| conc-10 | 2276 | 5.41 | 4.58 | 53 | 0 | 28.6 / 11.3 / 8.9 / 2.1 |
+
+결론: **자원이 아니라 고정 지연·고정 묶음 Outbox 주기가 완료 시간의 병목**이다.
+
+- **Outbox 적체**
+  - 10RPS에서 공동구매 Outbox 대기가 유입 내내 초당 약 5.4건 늘었다.
+  - 결제 하나가 명령 1건과 안내 등 여러 메시지를 만든다. 반면 Outbox 작업자는 `scheduleWithFixedDelay(10000ms)`마다 최대 50건만 발행한다(이론 상한 약 4.9건/s).
+  - 미완료 attempt 수가 GP Outbox 대기와 거의 같았다.
+- **결제 Outbox**는 50 근처에 머물렀다. 같은 구조의 영향을 받지만 공동구매 쪽이 먼저 포화된다.
+- **자원**
+  - DB 연결 대기(Hikari pending)는 0이다.
+  - CPU 중앙값은 모두 30% 미만이다. Kafka CPU 최대 약 195%는 일시적인 spike다.
+  - JVM 메모리는 서비스당 약 400~500MiB다(VM 7.658GiB).
+- 같은 이유로 대량 준비의 안내 배출도 길다(dist-10 1263초).
+- **대안**
+  - poll 주기 단축: 제품 기본값을 바꾼다.
+  - 묶음 상한 상향: 설정 검증 상한이 50이다.
+  - **drain continuation**: 한 묶음이 가득 차면 다음 지연을 기다리지 않고 이어서 발행한다. 기본값은 유지된다.
+  - 이벤트 기반 깨우기.
+- 세션 5에서 drain continuation을 적용한다.
+
+### 증거 위치
+
+| 항목 | 위치 |
+|---|---|
+| 셀별 판정·nextSession | `c/state.json` |
+| 셀 원본 | `c/<cell>/`: `case.json`, `result.json`, `k6-ledger.jsonl`, `k6-raw.json.gz`, `k6-summary.json`, `observations.jsonl`, `result-observations.jsonl`, `reconciliation-*` |
+| 접수 원장·이미지 | `admissions.jsonl`, `images-C-<cell>.json` |
+| 실패·재시도 | `c/failed/`, `c/fixture-retries/` |
+| 로그 | `c-pre.log`, `c-cells.log`, `c-cells-2.log`, `c-conc10.log` |
+| 실행 소스 해시 | `execution-load-*.json` |
+
+### 세션 4 PowerShell 실제 명령
+
+```powershell
+Set-Location 'C:\Users\권민혁\Desktop\공부\개인프로젝트\group-purchase'
+python scripts/check-system.py resume --run a-20261203
+python -m unittest discover -s scripts -p test_system_verification.py -q    # 최종 62개 OK
+python -u scripts/check-system.py load --run a-20261203 --cell pre          # 첫 시도: 조용한 상태 확인 결함으로 중단(데이터 없음)
+python -u scripts/check-system.py load --run a-20261203                     # dist-2..conc-5 PASS, dist-10 종료 단계 exit 126
+python -u scripts/check-system.py load --run a-20261203 --retry-failed      # dist-10 DRAINED→종료 PASS, conc-10 준비 504
+python -u scripts/check-system.py load --run a-20261203 --cell conc-10 --retry-failed   # 실패 준비 보존 후 새 ID PASS
+python scripts/verification020/analyze_load.py .tmp/020/a-20261203 --save
+```
+
+실행기 보정 사이의 재실행 시각과 하위 명령은 `commands.jsonl`과 `execution-load-*`를 따른다.
+
+<a id="session-4-handoff"></a>
+
+### 세션 4 인계
+
+6셀 기준 측정이 끝났다(`c/state.json` nextSession `5/improve-and-final`). 세션 5에서 이어서 진행한다.
+
+- 남은 작업: Outbox 병목 개선, 같은 조건 6셀 재측정, 영향받는 장애 경로 재검증.
+- 열린 항목: 회차 개시 504는 합의가 필요하다.
+
+
+<a id="session-5"></a>
+
+## 세션 5 — Outbox 개선·동일 조건 6셀 재측정 (진행 중)
+
+2026-12-04 KST. **세션 5는 일부만 진행했다.** Outbox 개선과 같은 조건의 6셀 재측정은 끝났다. 영향받는 장애 경로 재검증과 최종 정리는 남아 있다. 사용자가 RAM 확보를 위해 중단을 요청해 스택을 내렸다. 사용자 직접 작성은 020 기존 합의대로 계속 제외한다.
+
+### 제품 개선: 가득 찬 묶음 뒤 이어 발행(drain continuation)
+
+- **변경 파일**
+  - [공동구매 OutboxConfiguration](../../services/group-purchase-service/src/main/java/com/example/grouppurchase/config/OutboxConfiguration.java)
+  - [결제 OutboxConfiguration](../../services/payment-service/src/main/java/com/example/payment/config/OutboxConfiguration.java)
+- **동작**: 작업자는 `scheduleWithFixedDelay(pollMs)`마다 `drainRounds`를 호출한다. 한 묶음이 최대치(50)로 가득 찼으면 다음 지연을 기다리지 않고 바로 다음 묶음을 처리한다. 묶음이 비었거나 덜 찼을 때, 종료 중일 때, 인터럽트되었을 때 멈춘다.
+- **유지한 것**: poll 주기 10000ms, 묶음 50, budget, DB pool 5와 발행·재시도·실패 분류 로직은 그대로다.
+- 두 [OutboxPublisher](../../services/group-purchase-service/src/main/java/com/example/grouppurchase/outbox/infrastructure/OutboxPublisher.java)에 기존 종료 플래그를 읽는 `stopping()`만 추가했다.
+- **회귀 테스트**: 두 서비스의 `OutboxWorkerDrainTests` 각 4개.
+  - 가득 찬 묶음은 덜 찬 묶음까지 이어진다.
+  - 첫 묶음이 비었거나 덜 찼으면 1회만 처리한다.
+  - 종료 중이면 이어서 처리하지 않는다.
+  - 인터럽트되면 이어서 처리하지 않는다.
+
+### 검증
+
+| 검사 | 결과 |
+|---|---|
+| Gradle 전체 테스트 (`:group-purchase-service:test :payment-service:test`) | 공동구매 **173개**, 결제 **72개** 통과(실패·skip 0). XML 보존: `c/checks/java-improve/` |
+| bootJar·system probe JAR, 제품/probe·Kafka·운영·결제 격리 검사 | 성공 |
+| Python 회귀 | 62개 OK |
+| CI 도구 회귀 | 11개 통과, skip 1 |
+
+- **이미지 재빌드**: 공동구매·결제 이미지만 다시 빌드했다.
+  - 이전: GP `3ff0b710…`, 결제 `2b67ed75…`
+  - 이후: GP `fab52747…`, 결제 `9c5cc922…`
+  - 기록: `c/images-before-improve.txt`, `c/images-after-improve.txt`
+  - `resume`은 같은 볼륨·topic·committed·소유권 감사 후 disabled bootstrap으로 통과했다.
+- **실행기 보정**(`c/harness-adjustment-improve-1.json`, 제품 변경 없음)
+  - 현상: 재개 직후 첫 `i-dist-2` 준비에서 공동구매 등록이 Gateway 503을 4회 받았다. Gateway 로그는 `No servers available for service: group-purchase`였다.
+  - 원인: 재생성한 제품이 Gateway의 Eureka 캐시에 아직 반영되지 않았다. 업무 행은 만들어지지 않았다.
+  - 조치: `resume`과 `load`가 Gateway 경유 `/api/group-purchases/ping` 200을 최대 100초 기다리게 했다.
+  - 중단된 case는 `c/failed/i-dist-2-bce71f3990`에 보존하고 새 ID로 재측정했다.
+
+### 개선 전후 비교(같은 셀 설계·같은 제품 기본값)
+
+개선 6셀은 모두 유효하다.
+
+- 발행=계획이고 중복·누락·고갈·dropped는 0이다.
+- 예상 밖 오류와 미완료도 0이다.
+- 대사 오류 0이며 30초 안정 상태를 확인했다.
+
+| 셀 | 판정 | 접수 p95 ms | 완료 p50/p95/max 초 | drain 초 | 준비 초 | GP Outbox 최고 |
+|---|---|---|---|---:|---:|---:|
+| dist-2 → i-dist-2 | MET → MET | 22.6 → 23.2 | 7.3/11.8/15.8 → 8.8/13.3/13.9 | 24.1 → 24.4 | 295.3 → 152.4 | 20 → 19 |
+| conc-2 → i-conc-2 | MET → MET | 22.9 → 21.8 | 10.1/14.4/14.9 → 13.4/17.6/18.2 | 24.1 → 24.2 | 273.0 → 159.4 | 19 → 19 |
+| dist-5 → i-dist-5 | → INVARIANTS_HELD | 23.2 → 23.7 | 29.6/39.5/43.3 → 11.1/15.3/16.4 | 40.6 → 24.4 | 657.7 → 418.5 | 133 → 46 |
+| conc-5 → i-conc-5 | → INVARIANTS_HELD | 22.9 → 23.3 | 27.3/37.0/40.6 → 13.4/17.4/18.1 | 40.5 → 24.4 | 658.9 → 397.6 | 159 → 50 |
+| dist-10 → i-dist-10 | → INVARIANTS_HELD | 25.8 → 24.9 | 330.6/488.9/509.5 → 13.5/18.3/20.2 | 526.9 → 24.6 | 1313.7 → 835.1 | 2253 → 96 |
+| conc-10 → i-conc-10 | → INVARIANTS_HELD | 23.7 → 34.7 | 328.6/490.2/506.8 → 11.7/15.5/17.5 | 510.7 → 24.6 | 1336.2 → 1004.9 | 2276 → 96 |
+
+- **10RPS**: 완료 p95가 약 490초에서 15~18초로 줄었다. 유입 중 GP Outbox 증가율도 5.4/s에서 약 0으로 내려갔다. 모든 셀이 120초 목표 안이다.
+- **2RPS**: 완료 시간은 거의 같다. 적체가 없어 대기는 poll 지연(최대 10초) 쪽이 지배한다. 이 개선은 적체가 있을 때만 효과가 있다.
+- **자원**: CPU는 처리량이 늘면서 올랐다. 10RPS postgres 중앙값은 22~29%에서 46~57%가 됐다. Hikari 대기는 여전히 0이다.
+- **결제 Outbox**: 최고 82~105로, 이어 발행 중 순간 적체가 보였다. 완료 시간에는 영향이 없었다.
+- **회차 개시 504**: i-conc-10 준비에서도 1회 재발했다(17:47:36Z, 같은 키 재시도로 처리). [합의 필요 항목](#finding-round-open-504)은 이번 개선 범위가 아니다.
+- **누적 대사**(i-conc-10 후): 공동구매 159, 결제 시도 28,922, receipt 45,948, PG 28,929, 오류 0.
+- **증거 위치**: `c/i-<cell>/`, `c/bottleneck-analysis.json`, `c/state.json`(nextSession `5/final-review`), 로그 `c-improved.log`(보정 전 실패)·`c-improved-2.log`.
+
+### 세션 5 PowerShell 실제 명령
+
+```powershell
+Set-Location 'C:\Users\권민혁\Desktop\공부\개인프로젝트\group-purchase'
+.\gradlew.bat :group-purchase-service:test :payment-service:test
+.\gradlew.bat :group-purchase-service:bootJar :payment-service:bootJar :group-purchase-service:systemProbeJar :payment-service:systemProbeJar :group-purchase-service:verifySystemProbeIsolation :payment-service:verifySystemProbeIsolation :group-purchase-service:verifyKafkaIsolation :group-purchase-service:verifyOperationsIsolation :payment-service:verifyPaymentIsolation
+python -m unittest discover -s scripts -p test_system_verification.py -q
+python -m unittest discover -s scripts -p 'test_ci_*.py' -q
+docker compose -p group-purchase-020-a-20261203 -f compose.yml -f infrastructure/verification/compose-020.yml build group-purchase-service payment-service
+python scripts/check-system.py resume --run a-20261203
+python -u scripts/check-system.py load --run a-20261203 --improved                 # i-dist-2 준비 503으로 중단(업무 행 없음)
+python -u scripts/check-system.py load --run a-20261203 --improved --retry-failed  # 보존 후 6셀 PASS
+python scripts/verification020/analyze_load.py .tmp/020/a-20261203 --save
+python scripts/check-system.py stop --run a-20261203
+.\gradlew.bat --stop
+```
+
+### 사용자 직접 테스트(C·개선 셀)
+
+**준비**: 세션 1과 같다. Docker Desktop, Python 3.12+, JDK 21, 기존 `secrets/`가 필요하고 호스트 포트가 비어 있어야 한다. `grafana/k6:2.3.0` 이미지는 처음 실행할 때 내려받는다.
+
+```powershell
+Set-Location 'C:\Users\권민혁\Desktop\공부\개인프로젝트\group-purchase'
+python scripts/check-system.py resume --run a-20261203
+# 이미 PASS인 셀은 REUSE로 끝난다(새 측정이 아님)
+python -u scripts/check-system.py load --run a-20261203 --cell i-dist-2
+python scripts/verification020/analyze_load.py .tmp/020/a-20261203
+Get-Content '.tmp/020/a-20261203/c/state.json' -Raw | ConvertFrom-Json | Select-Object nextSession,lastReconciliation
+Get-Content '.tmp/020/a-20261203/c/i-dist-10/result.json' -Raw | ConvertFrom-Json | Select-Object -ExpandProperty evaluation
+python scripts/check-system.py stop --run a-20261203
+```
+
+- **기대 결과**
+  - `load`는 `REUSE completed i-dist-2`를 출력한다.
+  - 분석 JSON의 `i-*` 셀 `completionSeconds.p95`는 모두 120 이하다.
+  - `evaluation.validLoad=true`, `invariantsZero=true`다.
+- **새로 측정하려면** 새 run을 준비한다(prepare → activate → functional → load). 계정 121개 준비에만 약 16분, 10RPS 셀 하나에 30분 안팎이 걸린다.
+- **주요 실패**
+  - 측정 중 Ctrl+C나 실패가 나면 case가 PREPARING·LOADING·LOADED로 남는다. 같은 명령에 `--retry-failed`를 붙이면 drain·대사 후 `c/failed/`에 보존하고 새 ID로 다시 측정한다.
+  - `DRAINED`이면 종료 단계만 이어서 한다.
+  - `--retry-failed` 없이 다시 실행하면 `Interrupted ... preserved` assertion으로 멈춘다.
+- **종료와 복구**: `stop`은 named volume을 보존한다. `down -v`, prune, offset reset을 쓰지 않는다.
+
+<a id="session-5-handoff"></a>
+
+### 세션 5 중간 인계
+
+**완료**: Outbox drain continuation, 관련 Java·격리 검사, 같은 조건 개선 6셀(전부 유효·목표 안·대사 오류 0).
+
+**남은 작업(다음 세션)**
+
+1. 최신 PR/main/head CI와 로컬 변경을 확인한다.
+2. 영향받는 장애 경로를 새 run에서 재검증한다. 기존 run은 B 경로가 고정돼 같은 run에서 다시 주입할 수 없다. 대상은 Outbox 커밋 경계 B1, Kafka 중단 중 Outbox 재시도 B5, Kafka 중단·결제 제품 종료 B9다.
+   - 포트를 공유하므로 `a-20261203`은 이미 stop돼 있어야 한다.
+   - 새 run 이름 예: `r5-20261204`.
+   - 순서: `prepare --run <new> --build` → `activate` → `functional` → `faults --scenario B1`, `B5`, `B9` → `reconcile` → `stop`.
+3. 회차 개시 504([발견](#finding-round-open-504))는 사용자 합의를 받는다. 대안은 (a) 비동기 배치, (b) timeout 상향, (c) 한계로 문서화다.
+4. 학습 문서, 계획, 로드맵, README, 인계를 최종 갱신하고 020 완료 여부를 판정한다. 커밋은 사용자가 요청할 때만 한다.
+
+**현재 상태**
+
+- 스택은 down이다.
+- `a-20261203` named volume 8개를 보존했다.
+- 자식 Java·k6·Gradle daemon은 없다.
+- 제품 개선과 실행기 변경은 **미커밋**이다.

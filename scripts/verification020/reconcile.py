@@ -93,7 +93,8 @@ def validate(s, fixture, activation, final=True):
         for request in s['httpAdmissions']:
             ident = request['attempt']
             stored = idempotency.get((request['buyer'], request['key']))
-            if request['status'] == 202:
+            # RESOLVED: the HTTP response was lost, but the committed idempotency row proves admission.
+            if request['status'] in (202, 'RESOLVED'):
                 admitted.add(ident)
                 check(ident in attempts and stored is not None and stored['payment_attempt_id'] == ident and
                       stored['participation_id'] == request['participation'], 'HTTP admission binding', request['key'], request, stored)

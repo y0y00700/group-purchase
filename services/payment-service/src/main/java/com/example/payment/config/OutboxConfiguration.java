@@ -34,8 +34,21 @@ public class OutboxConfiguration {
             this.publisher = publisher; this.settings = settings; this.enabled = enabled;
         }
         public void start() {
-            if (enabled) executor.scheduleWithFixedDelay(() -> publisher.poll(settings.maximum(), Duration.ofMillis(settings.budgetMs())),
+            if (enabled) executor.scheduleWithFixedDelay(() -> drainRounds(
+                    () -> publisher.poll(settings.maximum(), Duration.ofMillis(settings.budgetMs())), settings.maximum(), publisher::stopping),
                     settings.pollMs(), settings.pollMs(), TimeUnit.MILLISECONDS);
+        }
+        /**
+         * A full round means more rows may already be due: continue at once instead of idling a whole poll interval.
+         * A partial or empty round, a budget-limited round or shutdown returns to the fixed poll delay.
+         */
+        static int drainRounds(java.util.function.IntSupplier round, int maximum, java.util.function.BooleanSupplier stopping) {
+            int rounds = 0, processed;
+            do {
+                processed = round.getAsInt();
+                rounds++;
+            } while (processed >= maximum && !stopping.getAsBoolean() && !Thread.currentThread().isInterrupted());
+            return rounds;
         }
         @Override public void onApplicationEvent(org.springframework.context.event.ContextClosedEvent event) {
             publisher.stop(); // Stop new claims at context-close notification, before HTTP graceful shutdown waits.

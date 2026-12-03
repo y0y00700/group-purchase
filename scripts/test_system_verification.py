@@ -11,6 +11,7 @@ from verification020.reconcile import TOPICS, inbox_fingerprint, validate, contr
 from verification020.runtime import Verification, identity
 from verification020.faults import Faults, boundary_contract
 from verification020.compound import retained_rows, retained_kafka
+from verification020 import load
 
 
 def encoded(value):
@@ -153,6 +154,15 @@ class ReconciliationTests(unittest.TestCase):
 
     def test_http_idempotency_binding_is_checked(self):
         self.s['group_purchase']['idempotency'][0]['payment_attempt_id'] = 'other'
+        self.rejects('HTTP admission binding')
+
+    def test_lost_response_resolved_by_committed_key_counts_as_admission(self):
+        self.s['httpAdmissions'][0]['status'] = 'RESOLVED'
+        self.assertEqual([], validate(self.s, self.f, self.a))
+
+    def test_resolved_admission_still_requires_exact_key_binding(self):
+        self.s['httpAdmissions'][0]['status'] = 'RESOLVED'
+        self.s['group_purchase']['idempotency'][0]['participation_id'] = 'other'
         self.rejects('HTTP admission binding')
 
     def test_missing_kafka_original_is_failure(self):
@@ -358,6 +368,88 @@ class BoundaryEvidenceTests(unittest.TestCase):
                         dict(kafka=k, inbox=rows, states=[dict(partition=0, next_offset=9)])):
             with self.assertRaises(AssertionError):
                 boundary_contract('after-inbox', m, **changed)
+
+
+class LoadJudgementTests(unittest.TestCase):
+    def rows(self, n, warm, **changes):
+        rows = [dict(s=i, c='warmup' if i < warm else 'measure', st=202, a='a' + str(i), ok=True, ms=100.0) for i in range(n)]
+        for i, change in changes.items():
+            rows[int(i[1:])].update(change)
+        return rows
+
+    def test_cell_plans_match_agreed_matrix_and_never_exhaust(self):
+        expected = {'dist-2': 840, 'conc-2': 840, 'dist-5': 2100, 'conc-5': 2100, 'dist-10': 4200, 'conc-10': 4200}
+        for cell, requests in expected.items():
+            p = load.plan(cell)
+            self.assertEqual(requests, p['requests'])
+            self.assertEqual(p['rate'] * 120, p['warmCount'])
+            self.assertEqual(p['purchases'] * p['base'], {2: 1000, 5: 2400, 10: 4800}[p['rate']])
+            self.assertEqual(p['purchases'], 20 if cell.startswith('dist') else 1)
+
+    def test_improved_cells_repeat_the_same_conditions(self):
+        for cell in load.ORDER:
+            self.assertEqual(load.plan(cell), load.plan('i-' + cell))
+        self.assertEqual('MET', load.evaluate('i-dist-2', load.admission_verdict(self.rows(10, 4), 4, 10),
+                         load.error_summary(self.rows(10, 4)), dict(p95=1.0, unfinished=0), 0, 0)['verdict'])
+
+    def test_distributed_assignment_is_round_robin_with_distinct_slots(self):
+        pairs = load.assign('dist-2', ['g%d' % i for i in range(20)])
+        self.assertEqual((0, 0), pairs[0]); self.assertEqual((19, 0), pairs[19]); self.assertEqual((0, 1), pairs[20])
+        self.assertEqual(len(pairs), len(set(pairs)))
+        self.assertTrue(all(slot < load.target(50) for _, slot in pairs))
+
+    def test_initial_target_is_ceil_of_120_percent(self):
+        self.assertEqual([60, 144, 288, 1200, 2880, 5760, 12, 14], [load.target(b) for b in (50, 120, 240, 1000, 2400, 4800, 10, 11)])
+
+    def test_generator_detects_duplicate_missing_and_exhausted_sequences(self):
+        ok = load.admission_verdict(self.rows(10, 4), 4, 10)
+        self.assertEqual((0, 0, 0), (ok['duplicates'], ok['missingCount'], ok['exhausted']))
+        broken = self.rows(10, 4)
+        broken[9] = dict(broken[9], s=8)
+        broken.append(dict(s=3, c='warmup', exhausted=True))
+        v = load.admission_verdict(broken, 4, 10)
+        self.assertEqual((1, 1, 1), (v['duplicates'], v['missingCount'], v['exhausted']))
+        self.assertEqual([9], v['missing'])
+
+    def test_unsent_boundary_iterations_are_not_exhaustion(self):
+        rows = self.rows(10, 4) + [dict(s=4, c='warmup', beyond=True), dict(s=10, c='measure', beyond=True)]
+        v = load.admission_verdict(rows, 4, 10)
+        self.assertEqual((0, 2, 10, 4, 6), (v['exhausted'], v['beyondPlanUnsent'], v['issued'], v['warmup'], v['measure']))
+        err = load.error_summary(rows)
+        self.assertEqual('MET', load.evaluate('dist-2', v, err, dict(p95=1.0, unfinished=0), 0, 0)['verdict'])
+
+    def test_unexpected_errors_exclude_warmup_and_classify_failures(self):
+        rows = self.rows(10, 4, s0=dict(st=0, a=None, ok=False), s5=dict(st=0, a=None, ok=False),
+                         s6=dict(st=503, a=None, ok=False), s7=dict(st=409, a=None, ok=False, code='PAYMENT_IN_PROGRESS'),
+                         s8=dict(ok=False))
+        e = load.error_summary(rows)
+        self.assertEqual(6, e['measured'])
+        self.assertEqual(4, e['unexpected'])
+        self.assertEqual({'timeout/network': 1, '5xx': 1, '4xx PAYMENT_IN_PROGRESS': 1, 'contract': 1}, e['kinds'])
+
+    def test_base_cell_goals_and_invalid_load_are_never_reported_as_met(self):
+        gen = load.admission_verdict(self.rows(10, 4), 4, 10)
+        err = load.error_summary(self.rows(10, 4))
+        done = dict(p95=60.0, unfinished=0)
+        self.assertEqual('MET', load.evaluate('dist-2', gen, err, done, 0, 0)['verdict'])
+        self.assertEqual('NOT_MET', load.evaluate('dist-2', gen, err, dict(p95=121.0, unfinished=0), 0, 0)['verdict'])
+        self.assertEqual('NOT_MET', load.evaluate('dist-2', gen, err, dict(p95=10.0, unfinished=1), 0, 0)['verdict'])
+        self.assertEqual('NOT_MET', load.evaluate('dist-2', gen, err, done, 1, 0)['verdict'])
+        self.assertEqual('INVALID_LOAD', load.evaluate('dist-2', gen, err, done, 0, 3)['verdict'])
+        self.assertEqual('INVARIANTS_HELD', load.evaluate('conc-10', gen, err, dict(p95=900.0, unfinished=0), 0, 0)['verdict'])
+        self.assertEqual('INVARIANT_OR_DRAIN_FAILURE', load.evaluate('conc-10', gen, err, done, 2, 0)['verdict'])
+
+    def test_percentile_uses_nearest_rank(self):
+        values = list(range(1, 101))
+        self.assertEqual((50, 95, 99), (load.percentile(values, 50), load.percentile(values, 95), load.percentile(values, 99)))
+        self.assertIsNone(load.percentile([], 95))
+
+    def test_ledger_parser_reads_only_json_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'ledger.jsonl'
+            path.write_text('noise\n{"s":1}\n\n{"s":2}\n', encoding='utf-8')
+            self.assertEqual([1, 2], [r['s'] for r in load.ledger_lines(path)])
+            self.assertEqual([], load.ledger_lines(Path(d) / 'missing'))
 
 
 if __name__ == '__main__':

@@ -60,4 +60,5 @@ public final class OutboxPublisher {
          return processed;
     }
     public void stop() { stopping = true; }
+    public boolean stopping() { return stopping; }
 }

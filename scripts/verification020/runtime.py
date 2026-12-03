@@ -170,7 +170,7 @@ class Verification(notification.Verification):
             result[topic] = dict(metadata=meta[0], ends={str(r['partition']): r['end'] for r in meta if 'end' in r},
                                  begins={str(r['partition']): r['begin'] for r in meta if 'begin' in r},
                                  committed={str(r['partition']): r['committed'] for r in meta if 'committed' in r},
-                                 records=self.kafka('read', topic, '--seconds', '20'))
+                                 records=self.kafka('read', topic, '--seconds', '90'))  # upper bound; an incomplete read still fails
         return result
 
     def db_snapshot(self, db, queries):
@@ -357,6 +357,8 @@ class Verification(notification.Verification):
         # restart returns before the Gateway healthcheck; audit readiness only after it settles.
         self.compose('up', '-d', '--no-deps', '--wait', '--wait-timeout', '180', 'api-gateway')
         self.readiness()
+        # Recreated products reach the Gateway only after its Eureka cache refresh (020 C: 503 "No servers available").
+        saga.wait(lambda: saga.Session(20000).call('/api/group-purchases/ping')[0] == 200, seconds=100)
         activation['state'] = 'active'
         self.save('activation.json', activation)
         self.passed('audited same volumes topics owners committed; resumed without bootstrap reset')
@@ -626,9 +628,13 @@ class Verification(notification.Verification):
 
 def main():
     parser = argparse.ArgumentParser(description='020 dedicated persisted run verification')
-    parser.add_argument('action', choices=('prepare', 'activate', 'functional', 'finish-functional', 'reconcile', 'resume', 'stop', 'faults', 'recover-faults', 'audit-faults'))
+    parser.add_argument('action', choices=('prepare', 'activate', 'functional', 'finish-functional', 'reconcile', 'resume', 'stop', 'faults', 'recover-faults', 'audit-faults', 'load'))
     parser.add_argument('--run', required=True)
     parser.add_argument('--scenario', choices=tuple('B' + str(i) for i in range(1, 13)), help='B1..B12, omitted: all unfinished scenarios')
+    parser.add_argument('--cell', choices=('pre', 'dist-2', 'conc-2', 'dist-5', 'conc-5', 'dist-10', 'conc-10',
+                                           'i-dist-2', 'i-conc-2', 'i-dist-5', 'i-conc-5', 'i-dist-10', 'i-conc-10'),
+                        help='C load cell; pre = short generator check; omitted: all unfinished base/increase cells')
+    parser.add_argument('--improved', action='store_true', help='C: run the six i-* cells (same conditions after an improvement)')
     parser.add_argument('--retry-failed', action='store_true', help='Recover and reconcile an interrupted B case, archive its evidence, retry with new business IDs')
     parser.add_argument('--build', action='store_true', help='Build all images during prepare')
     args = parser.parse_args()
@@ -639,7 +645,7 @@ def main():
                     host=host_resources(),
                     dirtyDiffSha256=digest(v.command(['git', 'diff', 'HEAD']).stdout),
                     sourceHashes={str(p.relative_to(ROOT)): digest(p.read_bytes()) for p in [
-                        *(ROOT / 'scripts/verification020').glob('*.py'), ROOT / 'scripts/check-system.py', ROOT / 'scripts/test_system_verification.py',
+                        *(ROOT / 'scripts/verification020').glob('*.py'), ROOT / 'scripts/k6/payment-admission.js', ROOT / 'scripts/check-system.py', ROOT / 'scripts/test_system_verification.py',
                         ROOT / FILES[1], ROOT / 'services/notification-service/src/notificationProbe/java/com/example/notificationprobe/KafkaTool.java']},
                     probeJarSha256=digest(v.probe.read_bytes()) if v.probe.exists() else None))
         if args.action == 'prepare':
@@ -654,6 +660,9 @@ def main():
                 v.stable_reconcile()
         elif args.action == 'finish-functional':
             v.finish_functional()
+        elif args.action == 'load':
+            from .load import Load
+            Load(v).run(args.cell, args.retry_failed, args.improved)
         elif args.action in ('faults', 'recover-faults', 'audit-faults'):
             from .faults import Faults
             faults = Faults(v)
