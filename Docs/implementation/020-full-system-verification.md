@@ -568,7 +568,7 @@ python scripts/check-system.py stop --run a-20261203
 - B8 통제 무효 원본의 failure는 UNRESOLVED이고 disposition 1건이 남는다.
 - 미신청 참여와 PAYMENT_OPEN·RECRUITING 회차가 남는다.
 - 위 두 항목은 접수 작업의 미완료가 아니다.
-- 제품 수정(`InboxConsumerLoop` bootstrap 재시도, `DeliveryFailure` bootstrap 분류)과 검증 스크립트를 포함한 모든 변경은 미커밋이다. commit/push/PR은 수행하지 않았다.
+- 제품 수정(`InboxConsumerLoop` bootstrap 재시도, `DeliveryFailure` bootstrap 분류)과 검증 스크립트를 포함한 모든 변경은 세션 3 종료 후 `feat/full-system-verification-a`에 커밋했다(`254250e`). push/PR은 수행하지 않았다.
 
 **세션 4 착수점**
 

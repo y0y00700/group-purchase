@@ -3,7 +3,7 @@
 갱신일 2026-12-03 KST
 
 - **001~019 완료, 완료 19/21·잔여 020~021 2개**. **020은 구현 중이며 세션 1/A·세션 2/B1~B7·세션 3/B8~B12를 완료**했다. 다음은 **세션 4/k6·대량 fixture·6셀 측정**이다. 참고: [020 실제 결과·명령·직접 테스트](implementation/020-full-system-verification.md#session-3) · [세션 3 인계](implementation/020-full-system-verification.md#session-3-handoff) · [계획](implementation/plan/020-full-system-verification.md#execution-summary) · [설명](explanations/full-system-verification.md). 020은 AI가 활성 구현·검증을 맡으며 사용자 직접 작성·LEARN/작성 대기를 만들지 않는다.
-- 브랜치는 `feat/full-system-verification-a`, HEAD/main은 `1d340205b1783cae413b63615e6b945311d3cd8f`다. A/B의 제품·probe·검증 스크립트·계획·문서 변경은 모두 미커밋으로 보존했다. commit/push/PR은 수행하지 않았다.
+- 브랜치는 `feat/full-system-verification-a`, HEAD/main은 `1d340205b1783cae413b63615e6b945311d3cd8f`다. A/B의 제품·probe·검증 스크립트·계획·문서 변경은 이 브랜치에 커밋했다(`254250e` 및 이 인계 문서 커밋). push/PR은 수행하지 않았다.
 - 원격 상태의 마지막 확인은 세션 3 착수 시점(2026-12-03)이다. [PR #20](https://github.com/y0y00700/group-purchase/pull/20)은 merged였고, PR head `e64db33`의 [CI](https://github.com/y0y00700/group-purchase/actions/runs/46897678448)와 main의 [CI](https://github.com/y0y00700/group-purchase/actions/runs/46904292434)는 성공이었다. 현재 dirty 소스는 원격 CI를 거치지 않았다.
 - [5개 세션](implementation/plan/020-full-system-verification.md#session-split): A·B1~B12 완료 → **4/C 측정** → 5/개선·관련 재검증/최종 정리.
 - 실행 정보와 보존 파일:
