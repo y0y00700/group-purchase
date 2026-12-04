@@ -310,7 +310,12 @@ class Verification:
         deadline = self.sql("SELECT to_char((clock_timestamp()-interval '1 second') AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")
         self.sql(f"BEGIN; UPDATE app.purchase_rounds SET opened_at='{deadline}'::timestamptz-interval '1 second',approval_deadline='{deadline}' WHERE group_purchase_id='{g}'; UPDATE app.saga_payment_attempts SET approval_deadline='{deadline}' WHERE id='{attempt}'; COMMIT;")
         self.sql(f"UPDATE app.payment_attempts SET approval_deadline='{deadline}' WHERE payment_attempt_id='{attempt}'", 'payment')
-        assert self.buyers[2].call('/api/participations/' + parts[2] + '/payment-attempts', 'POST', key=uuid.uuid4().hex)[2]['code'] == 'PAYMENT_WINDOW_CLOSED'
+        # The live CLOSE worker cancels unpaid participations. Pin the post-close
+        # state before the HTTP call; C02 tests the expired but still APPLIED state.
+        wait(lambda: self.detail(parts, 2)['status'] == 'CANCELLED', label='round close cancels unpaid participation')
+        status, _, body = self.buyers[2].call('/api/participations/' + parts[2] + '/payment-attempts', 'POST', key=uuid.uuid4().hex)
+        assert (status, body.get('code')) == (409, 'PARTICIPATION_NOT_PAYABLE'), (status, body)
+        assert self.sql(f"SELECT count(*) FROM app.saga_payment_attempts WHERE participation_id='{parts[2]}'") == '0'
         self.env['PAYMENT_WORKER_ENABLED'] = 'true'
         self.compose('up', '-d', '--no-deps', '--wait', 'payment-service')
         wait(lambda: self.status(g) == 'RECRUITING')

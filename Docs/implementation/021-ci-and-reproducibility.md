@@ -172,3 +172,15 @@ python scripts/check-system.py stop --run my-f-20261204
 - 원격 수동 실행과 artifact 목록·다운로드 해시 대조는 사용자가 요청하면 별도로 수행한다.
 
 [021 계획](plan/021-ci-and-reproducibility.md) · [구현 목록](README.md) · [짧은 인계](../handoff.md)
+
+### PR #23에서 확인한 Saga 마감 검사
+
+README만 바뀐 커밋 `f0fd45e`의 [Saga job](https://github.com/y0y00700/group-purchase/actions/runs/47248291608/job/144757098114)에서 마감 뒤 결제 요청이 HTTP 409로 거절됐다. 기존 검증기는 오류 코드가 `PAYMENT_WINDOW_CLOSED`와 다르다는 사실만 남겼고 응답 본문은 기록하지 않았다.
+
+마감 직후에도 참여가 `APPLIED`이면 위 코드로 거절된다. 마감 작업이 먼저 미결제 참여를 `CANCELLED`로 바꾸면 같은 요청은 `PARTICIPATION_NOT_PAYABLE`로 거절된다. [PostgreSQL 통합 테스트 C02](../../services/group-purchase-service/src/test/java/com/example/grouppurchase/SagaIntegrationTests.java)는 같은 참여에 대해 마감 작업 전후의 두 코드와 신규 결제 시도 0건을 검사한다. [Saga 검증기](../../scripts/check-saga.py)는 실제 마감 작업이 취소 상태를 반영할 때까지 기다린 뒤 Gateway의 409와 취소 사유, DB의 신규 시도 0건을 검사한다.
+
+Docker와 JDK 21을 준비한 뒤 저장소 루트에서 아래 명령으로 두 시점을 직접 확인할 수 있다. 정상 결과는 C02 테스트 1개 성공이다. 테스트가 만든 PostgreSQL 컨테이너는 테스트 종료 시 정리된다. Gateway를 포함한 전체 실행과 종료 절차는 [016 직접 테스트](016-group-purchase-saga.md#manual-tests)를 따른다.
+
+```powershell
+.\gradlew.bat :group-purchase-service:test --tests '*SagaIntegrationTests.C02*'
+```

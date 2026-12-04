@@ -285,6 +285,9 @@ class SagaIntegrationTests {
         var s=seed(12); UUID a=request(s,0); closeWindow(s); Instant previous=deadline(a);
         assertThatThrownBy(()->request(s,1)).hasMessage("PAYMENT_WINDOW_CLOSED");
         tick(); assertThat(value("group_purchases","status",s.group)).isEqualTo("CHECKING_RESULTS");
+        assertThat(value("participations","status",s.parts.get(1))).isEqualTo("CANCELLED");
+        assertThatThrownBy(()->request(s,1)).hasMessage("PARTICIPATION_NOT_PAYABLE");
+        assertThat(integer("SELECT count(*) FROM app.saga_payment_attempts WHERE participation_id=?",s.parts.get(1))).isZero();
         assertThat(value("saga_payment_attempts","reservation",a)).isEqualTo("HELD");
         result(message(a,"APPROVED",previous.minusNanos(1000))); tick();
         assertThat(value("group_purchases","status",s.group)).isEqualTo("RECRUITING");
