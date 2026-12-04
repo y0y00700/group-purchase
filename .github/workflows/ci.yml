@@ -6,6 +6,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      system_suite:
+        description: 'Extra manual job: none = six jobs only, functional = 020 A + stable reconciliation, recovery = A + B1/B5/B9 + final reconciliation'
+        type: choice
+        options: [none, functional, recovery]
+        default: none
+        required: true
 
 permissions:
   contents: read
@@ -46,16 +53,30 @@ jobs:
       - name: Diagnostics
         if: failure()
         run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail=100
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: observability-evidence
-          path: .tmp/019-baseline
+          mkdir -p .tmp/ci-diagnostics/observability-smoke
+          docker compose ps -a 2>&1 | tee .tmp/ci-diagnostics/observability-smoke/compose-ps.txt || true
+          docker compose logs --no-color --tail=100 2>&1 | tee .tmp/ci-diagnostics/observability-smoke/compose-logs.log || true
       - name: Stop isolated stack preserving volumes
         if: always()
-        run: docker compose down
+        run: |
+          docker compose down
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job observability-smoke --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/observability-smoke"
+          --include 'evidence=.tmp/019-baseline/**/*' --require evidence
+          --include 'diagnostics=.tmp/ci-diagnostics/observability-smoke/*'
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: observability-smoke-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/observability-smoke
+          if-no-files-found: error
+          retention-days: 14
 
   operations-smoke:
     name: Isolated operational recovery API
@@ -84,15 +105,31 @@ jobs:
         run: python3 scripts/check-operations.py --project group-purchase-018 --lifecycle
       - name: Diagnostics
         if: failure()
-        run: docker compose logs --no-color --tail=80
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: operational-recovery-evidence
-          path: .tmp/018-baseline/product
+        run: |
+          mkdir -p .tmp/ci-diagnostics/operations-smoke
+          docker compose ps -a 2>&1 | tee .tmp/ci-diagnostics/operations-smoke/compose-ps.txt || true
+          docker compose logs --no-color --tail=80 2>&1 | tee .tmp/ci-diagnostics/operations-smoke/compose-logs.log || true
       - name: Stop products preserving volumes
         if: always()
-        run: docker compose down
+        run: |
+          docker compose down
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job operations-smoke --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/operations-smoke"
+          --include 'product=.tmp/018-baseline/product/**/*' --require product
+          --include 'diagnostics=.tmp/ci-diagnostics/operations-smoke/*'
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: operations-smoke-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/operations-smoke
+          if-no-files-found: error
+          retention-days: 14
 
   notification-smoke:
     name: Isolated notification product and recovery
@@ -124,16 +161,30 @@ jobs:
       - name: Diagnostics
         if: failure()
         run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail=80
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: notification-product-evidence
-          path: .tmp/017-baseline/product
+          mkdir -p .tmp/ci-diagnostics/notification-smoke
+          docker compose ps -a 2>&1 | tee .tmp/ci-diagnostics/notification-smoke/compose-ps.txt || true
+          docker compose logs --no-color --tail=80 2>&1 | tee .tmp/ci-diagnostics/notification-smoke/compose-logs.log || true
       - name: Stop isolated products preserving volumes
         if: always()
-        run: docker compose down
+        run: |
+          docker compose down
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job notification-smoke --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/notification-smoke"
+          --include 'product=.tmp/017-baseline/product/**/*' --require product
+          --include 'diagnostics=.tmp/ci-diagnostics/notification-smoke/*'
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: notification-smoke-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/notification-smoke
+          if-no-files-found: error
+          retention-days: 14
 
   build-test:
     name: Build and test
@@ -157,13 +208,40 @@ jobs:
           python-version: '3.13'
 
       - name: CI infrastructure failure and notification audit regression contracts
-        run: python3 -m unittest discover -s scripts -p 'test_ci_*.py' -v
+        shell: bash
+        run: |
+          mkdir -p .tmp/ci-logs/build-test
+          python3 -m unittest discover -s scripts -p 'test_ci_*.py' -v 2>&1 | tee .tmp/ci-logs/build-test/ci-contracts.log
 
       - name: Full system ledger missing duplicate empty and offset regression contracts
-        run: python3 -m unittest discover -s scripts -p 'test_system_verification.py' -v
+        shell: bash
+        run: python3 -m unittest discover -s scripts -p 'test_system_verification.py' -v 2>&1 | tee .tmp/ci-logs/build-test/system-ledger-contracts.log
 
       - name: Build and test with notification receiver
-        run: python3 scripts/ci-gradle.py build --no-daemon
+        shell: bash
+        run: python3 scripts/ci-gradle.py build --no-daemon 2>&1 | tee .tmp/ci-logs/build-test/gradle-build.log
+
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job build-test --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/build-test"
+          --include 'logs=.tmp/ci-logs/build-test/*' --require logs
+          --include 'service-tests=services/*/build/test-results/**/*.xml' --require service-tests
+          --include 'infrastructure-tests=infrastructure/*/build/test-results/**/*.xml' --require infrastructure-tests
+          --include 'service-reports=services/*/build/reports/tests/**/*'
+          --include 'infrastructure-reports=infrastructure/*/build/reports/tests/**/*'
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-test-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/build-test
+          if-no-files-found: error
+          retention-days: 14
 
   saga-smoke:
     name: Isolated Saga product flows
@@ -192,19 +270,31 @@ jobs:
       - name: Collect diagnostics
         if: failure()
         run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail=100
-      - name: Preserve evidence
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: saga-product-evidence
-          path: .tmp/016-baseline/product
+          mkdir -p .tmp/ci-diagnostics/saga-smoke
+          docker compose ps -a 2>&1 | tee .tmp/ci-diagnostics/saga-smoke/compose-ps.txt || true
+          docker compose logs --no-color --tail=100 2>&1 | tee .tmp/ci-diagnostics/saga-smoke/compose-logs.log || true
       - name: Stop services
         if: always()
         run: |
           docker compose down
           python3 -c 'import shutil; shutil.rmtree("secrets", ignore_errors=True)'
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job saga-smoke --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/saga-smoke"
+          --include 'product=.tmp/016-baseline/product/**/*' --require product
+          --include 'diagnostics=.tmp/ci-diagnostics/saga-smoke/*'
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: saga-smoke-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/saga-smoke
+          if-no-files-found: error
+          retention-days: 14
 
   compose-smoke:
     name: Images and Compose smoke test
@@ -281,12 +371,106 @@ jobs:
       - name: Collect service diagnostics
         if: failure()
         run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail=150
-          curl --silent --max-time 5 -H 'Accept: application/json' http://localhost:8761/eureka/apps || true
-
+          mkdir -p .tmp/ci-diagnostics/compose-smoke
+          docker compose ps -a 2>&1 | tee .tmp/ci-diagnostics/compose-smoke/compose-ps.txt || true
+          docker compose logs --no-color --tail=150 2>&1 | tee .tmp/ci-diagnostics/compose-smoke/compose-logs.log || true
+          curl --silent --max-time 5 -H 'Accept: application/json' http://localhost:8761/eureka/apps 2>&1 | tee .tmp/ci-diagnostics/compose-smoke/eureka-apps.txt || true
       - name: Stop services
         if: always()
         run: |
           docker compose down
           python3 -c 'import shutil; shutil.rmtree("secrets", ignore_errors=True)'
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job compose-smoke --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/compose-smoke"
+          --include 'diagnostics=.tmp/ci-diagnostics/compose-smoke/*'
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: compose-smoke-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/compose-smoke
+          if-no-files-found: error
+          retention-days: 14
+
+  system-verification:
+    name: Manual full system verification
+    if: github.event_name == 'workflow_dispatch' && (inputs.system_suite == 'functional' || inputs.system_suite == 'recovery')
+    runs-on: ubuntu-latest
+    # Provisional ceilings from the 021 plan, not measured CI durations; ci-suite.json records phase timings.
+    timeout-minutes: ${{ inputs.system_suite == 'recovery' && 90 || 60 }}
+    env:
+      SYSTEM_SUITE: ${{ inputs.system_suite }}
+      RUN: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Record runner resources and toolchain
+        run: |
+          mkdir -p .tmp/ci-runner
+          {
+            echo "suite=$SYSTEM_SUITE run=$RUN checkout=$GITHUB_SHA ref=$GITHUB_REF"
+            echo "cpus=$(nproc)"
+            free -b
+            df -B1 .
+            docker version
+            docker compose version
+            java -version
+            python3 --version
+          } > .tmp/ci-runner/environment.txt 2>&1
+          cat .tmp/ci-runner/environment.txt
+      - name: Build product JARs and host-side probes explicitly
+        run: python3 scripts/ci-gradle.py bootJar :group-purchase-service:systemProbeJar :payment-service:systemProbeJar :payment-service:paymentProbeJar :notification-service:notificationProbeJar --no-daemon
+      - name: Prepare job-local secrets
+        run: python3 scripts/prepare-ci-secrets.py
+      - name: Run selected suite on a new dedicated 020 run
+        run: python3 scripts/ci-system-suite.py --suite "$SYSTEM_SUITE" --run "$RUN"
+      - name: Diagnostics
+        if: failure()
+        run: |
+          D=.tmp/ci-diagnostics/system-verification
+          mkdir -p "$D"
+          P=(docker compose -p "group-purchase-020-$RUN" -f compose.yml -f infrastructure/verification/compose-020.yml)
+          "${P[@]}" ps -a 2>&1 | tee "$D/compose-ps.txt" || true
+          "${P[@]}" logs --no-color --tail=200 > "$D/compose-logs.log" 2>&1 || true
+          tail -n 400 "$D/compose-logs.log" || true
+      - name: Disarm controls and stop dedicated run preserving volumes
+        if: always()
+        run: |
+          if [ -f ".tmp/020/$RUN/manifest.json" ]; then
+            python3 scripts/check-system.py stop --run "$RUN"
+          else
+            docker compose -p "group-purchase-020-$RUN" -f compose.yml -f infrastructure/verification/compose-020.yml down || true
+          fi
+      - name: Stage allowlisted evidence with index and hashes
+        if: always()
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 scripts/ci-evidence.py collect --job system-verification --suite "$SYSTEM_SUITE" --job-status ${{ job.status }}
+          --output "$RUNNER_TEMP/ci-evidence/system-verification"
+          --include "run=.tmp/020/$RUN/**/*" --require run
+          --include 'runner=.tmp/ci-runner/*' --require runner
+          --include 'diagnostics=.tmp/ci-diagnostics/system-verification/*'
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: system-verification-${{ inputs.system_suite }}-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence/system-verification
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove job-local secrets
+        if: always()
+        run: python3 -c 'import shutil; shutil.rmtree("secrets", ignore_errors=True)'

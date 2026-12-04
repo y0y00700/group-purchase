@@ -133,7 +133,7 @@ class Faults(CompoundFaults):
     def gateway(self):
         self.v.compose('restart', 'api-gateway')
         self.v.compose('up', '-d', '--no-deps', '--wait', '--wait-timeout', '180', 'api-gateway')
-        saga.wait(lambda: saga.Session(20000).call('/api/group-purchases/ping')[0] == 200, label='Gateway current application route')
+        saga.gateway_routes_ready(20000)
 
     def arm(self, point, target='*', behavior='halt', match=''):
         nonce = self.case_name + '-' + uuid.uuid4().hex[:10]

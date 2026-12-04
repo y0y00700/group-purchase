@@ -2,7 +2,7 @@
 
 작성일: 2026-10-29
 
-001~019의 로컬 구현과 관련 검증을 완료했다. 013은 사용자 요청으로 직접 작성을 생략하고 활성 코드 재검증·임시 표식 정리를 마쳤다. 019도 A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증을 마쳤다. [020 상세 계획](020-full-system-verification.md#execution-summary)은 직접 작성 제외·5개 세션의 **로컬 구현·검증을 완료**했다([결과·완료 평가](../020-full-system-verification.md#final-evaluation)). 단계별 근거와 원격 상태는 [구현 목록](../README.md)과 [프로젝트 인계](../../handoff.md)를 따른다.
+001~020의 로컬 구현과 관련 검증을 완료했다. 013은 사용자 요청으로 직접 작성을 생략하고 활성 코드 재검증·임시 표식 정리를 마쳤다. 019도 A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증을 마쳤다. [020 상세 계획](020-full-system-verification.md#execution-summary)은 직접 작성 제외·5개 세션의 **로컬 구현·검증을 완료**했다([결과·완료 평가](../020-full-system-verification.md#final-evaluation)). [021 최종 계획](021-ci-and-reproducibility.md#execution-summary)은 2026-12-04 구현 중이며 A(CI)를 로컬 완료했다([021 결과](../021-ci-and-reproducibility.md#session-a)). 단계별 근거와 원격 상태는 [구현 목록](../README.md)과 [프로젝트 인계](../../handoff.md)를 따른다.
 
 ## 진행 방식
 
@@ -65,7 +65,7 @@
 | 18 | [운영 복구 API](018-operational-recovery-api.md#execution-summary) | 미완료·보류 조회, 재처리·재개·근거 있는 종결, 요청 영속화·실행권·복구 회차·운영 권한과 이력. 중단·재할당·중복 조작·이전 실행자의 늦은 반영 검증. A/B/C 로컬 구현·핵심 6개 사용자 작성·리뷰/관련 재검증 완료 |
 | 19 | [관측 환경 완성](019-observability-environment.md#execution-summary) | Prometheus·Grafana, 업무 지표·대시보드와 Alertmanager·로컬 수신기. Kafka 장애 중 운영 알림과 미완료·적체 관측 확인. A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료 |
 | 20 | [전체 흐름·장애·부하 검증](020-full-system-verification.md#execution-summary) | 로컬 구현·검증 완료. 전용 전체 Compose·통합 원장 대사·정상/경합·권한, B1~B12 장애·복구·운영 처리·전체 down/up, k6 분산/집중 2/5/10RPS 6셀, Outbox drain continuation과 같은 조건 6셀·B1/B5/B9 재검증의 [실제 결과](../020-full-system-verification.md#final-evaluation). 회차 개시 504는 한계로 문서화. 직접 작성 제외 |
-| 21 | CI 확장과 재현 문서 | 기존 GitHub Actions에 단계별 테스트·이미지 빌드 검증을 누적하고 전체 실행 문서 정리. 외부 이미지 게시·서버 자동 배포의 범위는 별도 계획에서 정함 |
+| 21 | [CI 확장·재현 문서·최종 도식](021-ci-and-reproducibility.md#execution-summary) | 구현 중: A(CI) 로컬 완료([결과](../021-ci-and-reproducibility.md#session-a)), B·C 남음. 기존 6개 CI·수동 전체 통합 검증·실제 증거 수집, 최초 실행/검증 안내, ERD·구조·인프라 도식. 외부 이미지 게시·서버 자동 배포는 별도 범위 |
 
 로그·헬스·기본 지표와 해당 기능의 테스트는 앞 단계부터 포함한다. 19~20단계는 이를 전체 환경과 업무 흐름으로 연결하는 작업이다. 관측한 문제가 있으면 원인·대안·트레이드오프·변경·같은 조건의 재검증을 기록한다.
 
@@ -77,7 +77,7 @@
 
 ## 다음 구현 대상
 
-001~019 로컬 구현·관련 검증·핵심 사용자 작성/리뷰를 완료했다. [019 실제 결과](../019-observability-environment.md#final-results)는 사용자 Java 5개·위임 수신기의 검증과 기존 근거 재사용·미검증을 구분한다. 최신 PR/CI는 [인계](../../handoff.md)를 따른다. 020은 2026-12-04 [로컬 구현·검증을 완료](../020-full-system-verification.md#final-evaluation)했다. 다음은 021 상세 계획이며 아직 작성 전이다.
+001~020 로컬 구현·관련 검증을 완료했다. [019 실제 결과](../019-observability-environment.md#final-results)와 [020 완료 평가](../020-full-system-verification.md#final-evaluation)는 새 검증·재사용·미검증을 구분한다. 020 PR #21 병합을 2026-12-04 확인했고 최신 PR/CI는 [인계](../../handoff.md)를 따른다. [021 상세 계획](021-ci-and-reproducibility.md#execution-summary)의 A(CI)를 로컬 구현·검증했다([021 결과](../021-ci-and-reproducibility.md#session-a)). 남은 순서는 B(재현 문서) → C(도식·최종 대조)다.
 
 <a id="mvp-status"></a>
 
@@ -85,7 +85,7 @@
 
 현재 로드맵은 21개 작업 단위 중 001~020을 완료해 **단계 수로 약 95%, 1개 항목이 남았다**(2026-12-04 갱신). 작업 크기가 서로 다르므로 이를 개발 시간·난도 기준 95%로 해석하지 않는다. 최종 CI·재현 문서의 실제 공수·일정은 아직 산정하지 않았다.
 
-019 추천 구성·A/B/C와 Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리를 마쳤다. 2026-12-04 020(직접 작성 제외·5개 세션)의 로컬 구현·검증을 마쳐 구현 잔여는 021 1개다. 021 계획은 작성 전이다. [020 결과](../020-full-system-verification.md)와 [019 결과](../019-observability-environment.md#final-results)는 실제 검증·재사용·미검증을 구분한다.
+019 추천 구성·A/B/C와 Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리를 마쳤다. 2026-12-04 020(직접 작성 제외·5개 세션)의 로컬 구현·검증을 마쳐 구현 잔여는 021 1개다. [021 계획](021-ci-and-reproducibility.md#execution-summary)은 A(CI)까지 로컬 구현·검증했고 B·C는 미착수다. [020 결과](../020-full-system-verification.md)와 [019 결과](../019-observability-environment.md#final-results)는 실제 검증·재사용·미검증을 구분한다.
 
 | 범위 | 현재 수준 |
 |---|---|
@@ -97,7 +97,7 @@
 
 | 남은 단계 | 구현해야 할 결과 | 상대 규모 |
 |---|---|---|
-| 021 CI·재현 문서 정리 | 누적 CI의 최종 통합·전체 실행/검증 문서·필요한 ERD/구조/인프라 도식 | 중간 |
+| [021 CI·재현 문서·도식](021-ci-and-reproducibility.md#execution-summary) | 누적 CI·수동 통합 검증·증거 수집, 전체 실행/검증 문서·ERD/구조/인프라 도식. A 완료·B/C 남음 | 중간 |
 
 016은 **정상 결제·성사 → 취소·환불·늦은 승인 → 회차 기한·재모집·최종 무산** 순으로 구현·검증했다. 결제 개시·안내 의뢰와 공통 기한 저장도 첫 묶음에서 연결한다. 017에서 실제 알림 전달·수신 원장·재시도·중복 방지 검증과 사용자 작성을 마쳤다. 016 전체를 정상 결제 한 번 성공한 것으로 완료 표시하지 않는다.
 
