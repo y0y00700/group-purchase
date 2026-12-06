@@ -6,7 +6,7 @@
 |---|---|---|
 | 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~020 로컬 구현·관련 검증 완료(020은 직접 작성 제외). 잔여 021 |
 | 구현 중 | [021 CI 확장·재현 문서·최종 도식 계획](plan/021-ci-and-reproducibility.md#execution-summary) · [결과·직접 테스트](021-ci-and-reproducibility.md#session-a) | **A(CI 증거 수집·수동 통합 검증) 로컬 구현·검증 완료**, 새 recovery/functional run 각 1개 PASS. B·C 미착수. 추천 A(CI·수동 통합 검증·증거 수집) → B(최초 실행/검증 문서) → C(ERD·구조·인프라·최종 대조). 020 PR #21 병합 확인, 최신 원격 상태는 인계 참고 |
-| 진행 합의 | [022 구매자·판매자 화면 계획](plan/022-frontend.md#execution-summary) · [기술 선택](../decisions/frontend-stack.md) | 2026-12-06 설계 확정. 핵심 흐름·React+Vite·포트 8090·E2E 로컬 전용·직접 작성 제외. 021 B/C 이후 착수 |
+| 진행 합의 | [022 구매자·판매자 화면 계획](plan/022-frontend.md#execution-summary) · [기술 선택](../decisions/frontend-stack.md) | 2026-12-06 설계 확정. 핵심 흐름·React+Vite·포트 8070·E2E 로컬 전용·직접 작성 제외. 021 B/C 이후 착수 |
 | 완료 구현 | [020 전체 흐름·장애·부하 검증 계획](plan/020-full-system-verification.md#execution-summary) · [결과·직접 테스트·완료 평가](020-full-system-verification.md#final-evaluation) | **5개 세션 로컬 구현·검증 완료**(AI 활성 구현, 직접 작성 제외). A·B1~B12, k6 6셀 기준 측정, Outbox drain continuation과 같은 조건 6셀·B1/B5/B9 새 run 재검증. 회차 개시 504는 합의에 따라 한계로 문서화. push/PR·원격 CI는 [인계](../handoff.md) 참고 |
 | 완료 구현 | [019 관측 환경 계획](plan/019-observability-environment.md#execution-summary) | **A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. [실제 구현·검증·직접 테스트](019-observability-environment.md) 참고 |
 | 완료 구현 | [018 계획](plan/018-operational-recovery-api.md#execution-summary) · [결과·핵심 6개·직접 테스트](018-operational-recovery-api.md) | 추천 구성·A/B/C 로컬 구현. **핵심 6개 사용자 작성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**. 새 공동구매 55개와 별도 018 제품 검증 성공; 재사용/미실행 조합은 결과 참고. PR #19 병합 확인, 최신 원격 상태는 인계 참고 |

@@ -1,6 +1,6 @@
 # 022. 구매자·판매자 화면(Frontend) 계획
 
-작성일 2026-12-06 KST · 상태 **진행 합의: 핵심 흐름·React+Vite·[확정 사항](#open-questions)(021 B/C 이후 착수, 포트 8090, E2E 로컬 전용, 직접 작성 제외) 합의, 구현 미착수**.
+작성일 2026-12-06 KST · 상태 **진행 합의: 핵심 흐름·React+Vite·[확정 사항](#open-questions)(021 B/C 이후 착수, 포트 8070, E2E 로컬 전용, 직접 작성 제외) 합의, 구현 미착수**.
 
 <a id="execution-summary"></a>
 
@@ -35,7 +35,7 @@
 | 공동구매 변경 API는 `Idempotency-Key` 1개를 요구([설계](../../design/architecture.md)) | 사용자 동작 1회에 키 1개를 만들고, 같은 동작의 재전송에는 같은 키를 재사용 |
 | 결제는 Outbox·Kafka·결제 서비스·PG Mock을 거쳐 결과가 반영되고, 일반 기동은 소비 비활성([README](../../../README.md)) | 결과 화면은 주기 조회로 설계한다. 실제 승인까지 보려면 소비를 켠 검증 환경이 필요 |
 | 대규모 회차 개시의 Gateway 5초/504는 [합의된 한계](../020-full-system-verification.md#finding-round-open-504) | 504를 "실패 확정"으로 표시하지 않고 상태 재조회를 안내 |
-| Compose는 호스트 8000·8080~8085·8761·8888 등을 사용 | `web`은 `127.0.0.1:${WEB_PORT:-8090}:80`, Vite dev는 5173을 추천 |
+| [Compose](../../../compose.yml)는 호스트 3000·5432·8000·8080~8085·8090(운영 알림 수신기)·8761·8888·9090·9092·9093·55433을 사용 | `web`은 비어 있는 `127.0.0.1:${WEB_PORT:-8070}:80`, Vite dev는 5173. 020 전용 overlay는 모든 공개 포트를 2xxxx로 바꾸므로 `web`도 `20070`으로 재지정해야 한다 |
 
 <a id="scope"></a>
 
@@ -64,7 +64,7 @@
 ```mermaid
 flowchart LR
     browser["브라우저<br/>React SPA"] -->|"개발: localhost:5173"| vite["Vite dev server"]
-    browser -->|"Compose: localhost:8090"| web["web · nginx<br/>정적 파일"]
+    browser -->|"Compose: localhost:8070"| web["web · nginx<br/>정적 파일"]
     vite -->|"/api proxy"| gw["API Gateway :8000"]
     web -->|"/api proxy"| gw
     gw --> member["회원"]
@@ -128,7 +128,7 @@ flowchart LR
 
 | 세션 | 예정 변경 |
 |---|---|
-| A / 기반 | `frontend/`(package.json·lockfile·vite/ts/eslint 설정·`src/` 앱 골격·API 클라이언트·인증·공개 목록/상세), `frontend/Dockerfile`, `frontend/nginx.conf`, `compose.yml`의 `web` 서비스, `.github/workflows/ci.yml`에 `frontend` job, 필요 시 `scripts/`의 데모 계정 준비 안내. `.gitignore`는 기존 `**/node_modules/` 유지, `frontend/dist/` 추가 |
+| A / 기반 | `frontend/`(package.json·lockfile·vite/ts/eslint 설정·`src/` 앱 골격·API 클라이언트·인증·공개 목록/상세), `frontend/Dockerfile`, `frontend/nginx.conf`, `compose.yml`의 `web` 서비스와 `infrastructure/verification/compose-020.yml`의 `web` 포트 재지정, `.github/workflows/ci.yml`에 `frontend` job, 필요 시 `scripts/`의 데모 계정 준비 안내. `.gitignore`는 기존 `**/node_modules/` 유지, `frontend/dist/` 추가 |
 | B / 구매자 | 참여·내 참여·취소·결제 요청·결제 결과 화면, 결제 상태 조회·오류 해석 모듈 |
 | C / 판매자·정리 | 등록·수정·게시·내 목록/상세, Playwright E2E(로컬·선택 실행), README 실행 안내, 022 결과 문서·학습 문서·로드맵·인계 |
 | 완료 시 | 로컬 `Docs/explanations/frontend-spa.md`에 화면 구성·같은 출처 프록시·CSRF/멱등성 처리·결제 조회의 실제 적용 예시 |
@@ -143,7 +143,7 @@ flowchart LR
 |---|---|
 | 정적·단위 | `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` 성공. 핵심 6개는 정상·주요 실패를 구분하는 테스트만 둔다 |
 | 개발 서버 | Vite dev + 기존 Compose Gateway로 로그인·공개 조회·CSRF 재발급 확인 |
-| Compose | `docker compose up --build -d --wait`에서 `web` healthy, `localhost:8090` 새로고침 시 SPA fallback, `/api/group-purchases/ping` 프록시 확인 |
+| Compose | `docker compose up --build -d --wait`에서 `web` healthy, `localhost:8070` 새로고침 시 SPA fallback, `/api/group-purchases/ping` 프록시 확인 |
 | 권한·보안 | 미로그인 보호 화면, 구매자로 판매자 화면, CSRF 누락·만료, 같은 키 재전송(동일 결과)과 다른 내용(409) 표시. 브라우저 저장소에 토큰·비밀번호 미저장 |
 | 결제 | 기본 Compose: 접수 후 "처리 대기" 표시. 소비 활성 검증 환경: 승인/거절 최종 상태 도달 후 조회 중지. 어느 환경에서 확인했는지 구분 기록 |
 | E2E | Playwright로 판매자 등록→게시, 구매자 참여→결제 요청 1회 시나리오. CI에 넣지 않고 로컬 실행으로 기록 |
@@ -162,7 +162,7 @@ flowchart LR
 2026-12-06 사용자가 미정 사항을 추천안대로 확정했다.
 
 1. **순서:** 021 B/C를 먼저 마무리한 뒤 022를 착수한다. README 실행 안내가 겹치므로 022 C에서는 화면 실행 절만 추가한다.
-2. **포트:** `web`은 `127.0.0.1:${WEB_PORT:-8090}:80`, Vite dev는 5173을 사용한다.
+2. **포트:** `web`은 `127.0.0.1:${WEB_PORT:-8070}:80`, Vite dev는 5173을 사용한다. 처음 확정한 8090은 운영 알림 수신기와 충돌해 2026-12-06 8070으로 정정했다. [020 overlay](../../../infrastructure/verification/compose-020.yml)에 `web: 127.0.0.1:20070:80` 재지정을 함께 추가한다.
 3. **E2E:** Playwright는 로컬 실행만 제공하고 CI(`workflow_dispatch` 포함)에 넣지 않는다. 필요하면 후속 범위로 검토한다.
 4. **직접 작성:** 제외한다([직접 작성 제외](#guided-coding)).
 
