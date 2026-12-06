@@ -74,7 +74,7 @@ python scripts/check-gateway.py
 Invoke-RestMethod 'http://localhost:8000/api/group-purchases'
 ```
 
-정상 기동 시 상시 서비스는 `healthy`, `kafka-init`은 `Exited (0)`입니다. Gateway 검사는 서비스 등록이 전파될 때까지 기다렸다가 공개 ping의 `pong`과 비공개 경로의 차단을 확인합니다. 마지막 명령은 인증 없이 공개 공동구매 목록을 조회합니다.
+정상 기동 시 상시 서비스는 `healthy`입니다. `kafka-init`은 업무 토픽과 DLT 6개를 만든 뒤 `Exited (0)`로 끝나며, `--wait`는 이 종료를 기다리지 않으므로 직후에는 `Up`으로 보일 수 있습니다. Gateway 검사는 서비스 등록이 전파될 때까지 기다렸다가 공개 ping의 `pong`과 비공개 경로의 차단을 확인합니다. 마지막 명령은 인증 없이 공개 공동구매 목록을 조회합니다.
 
 | 확인할 곳 | 기본 주소 | 확인할 내용 |
 |---|---|---|
@@ -84,7 +84,7 @@ Invoke-RestMethod 'http://localhost:8000/api/group-purchases'
 | Prometheus | [수집 대상](http://localhost:9090/targets) | 앱별 지표 수집 상태 |
 | Alertmanager | [알림 화면](http://localhost:9093/) | 현재 발생한 운영 경보 |
 
-일반 기동에서는 공동구매·결제·알림의 Kafka 소비가 기본적으로 꺼져 있습니다. 결제와 알림까지 확인하려면 아래 통합 검증을 사용합니다. 일반 환경은 다음 명령으로 로그를 확인하고 종료합니다. `down`은 DB·Kafka·수신 기록을 포함한 이름 있는 볼륨 8개를 보존합니다.
+일반 기동에서는 공동구매·결제·알림의 Kafka 소비가 기본적으로 꺼져 있습니다. 결제와 알림까지 확인하려면 아래 통합 검증을 사용합니다. 포트 표, 자주 나는 실패와 조치는 [실행·재현 안내](Docs/runbook.md#general)에 있습니다. 일반 환경은 다음 명령으로 로그를 확인하고 종료합니다. `down`은 DB·Kafka·수신 기록을 포함한 이름 있는 볼륨 8개를 보존합니다.
 
 ```powershell
 docker compose logs --tail=100 api-gateway group-purchase-service
@@ -109,12 +109,12 @@ python scripts/ci-system-suite.py --suite functional --run $run
 python scripts/check-system.py stop --run $run
 ```
 
-새 실행 이름과 `--suite recovery`를 사용하면 Outbox 발행 중단, Kafka 중단, Kafka 중단 중 결제 서비스 재시작까지 재현합니다. [실행별 기대 결과와 실패 진단](Docs/implementation/021-ci-and-reproducibility.md#session-a-user-test)
+새 실행 이름과 `--suite recovery`를 사용하면 Outbox 발행 중단, Kafka 중단, Kafka 중단 중 결제 서비스 재시작까지 재현합니다. 결과 파일 해석, 재개, 장애 전체·부하 재현, HTTP 오류 구분과 회차 개시 504 대처는 [실행·재현 안내](Docs/runbook.md#system-run)를 참고하세요.
 
 ## 검증 결과
 
 - **장애 복구** — 전체 통합 검증에서 장애 시나리오 12개를 실행하고, 복구 후 서비스 DB·PG 거래·알림 수신 기록을 대조했습니다. [통합 검증 결과](Docs/implementation/020-full-system-verification.md#final-evaluation)
 - **부하** — 로컬 단일 호스트에서 k6로 분산·집중 부하를 비교했습니다. 초당 10건의 결제를 접수할 때 Outbox가 밀린 메시지를 연속으로 발행하도록 개선해, 접수부터 최종 반영까지 걸린 시간의 p95를 약 490초에서 15~18초로 줄였습니다. 참여 5,760건인 회차에서는 개시 요청이 Gateway 제한 시간 5초를 넘어 504를 반환할 수 있습니다. [개선 전후 측정](Docs/implementation/020-full-system-verification.md#session-5) · [회차 개시 한계와 재요청 방법](Docs/implementation/020-full-system-verification.md#finding-round-open-504)
-- **CI** — GitHub Actions는 PR과 `main` push에서 빌드·테스트, Compose, 공동구매 Saga, 업무 알림, 운영 복구, 관측 환경을 6개 job으로 검사합니다. 수동 실행에서 `functional` 또는 `recovery`를 선택하면 통합 검증 job이 추가됩니다. 로컬 전체 빌드와 테스트는 `.\gradlew.bat build`로 실행합니다. [CI 정의](.github/workflows/ci.yml) · [검증 기록](Docs/implementation/021-ci-and-reproducibility.md#session-a-remote)
+- **CI** — GitHub Actions는 PR과 `main` push에서 빌드·테스트, Compose, 공동구매 Saga, 업무 알림, 운영 복구, 관측 환경을 6개 job으로 검사합니다. 수동 실행에서 `functional` 또는 `recovery`를 선택하면 통합 검증 job이 추가됩니다. 로컬 전체 빌드와 테스트는 `.\gradlew.bat build`로 실행합니다. [CI 안내](Docs/ci.md) · [CI 정의](.github/workflows/ci.yml) · [검증 기록](Docs/implementation/021-ci-and-reproducibility.md#session-a-remote)
 
 서비스별 소스는 [업무 서비스](services)와 [인프라](infrastructure)에 있습니다. 설계 결정은 [설계 문서](Docs/README.md), 단계별 구현 근거와 직접 실행 예시는 [구현 목록](Docs/implementation/README.md)에서 확인할 수 있습니다.
