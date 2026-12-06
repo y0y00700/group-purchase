@@ -44,6 +44,7 @@
 - [프로젝트 인계](handoff.md): PR·브랜치·검증 근거·직접 실행·다음 PostgreSQL 단계의 시작점.
 - [구현 계획과 기록](implementation/README.md): 계획 작성 → 사용자 검토 → 수정 반영 → 요청한 단계 구현·검증 → 결과 기록. [설계·구현 분리와 토큰 관리](implementation/README.md#context-workflow)의 공통 기준도 이 문서에서 관리한다.
 - [전체 구현 로드맵](implementation/plan/roadmap.md): 공통 구성과 도메인을 하나씩 구현하는 순서 제안.
+- [프론트엔드 기술 선택](decisions/frontend-stack.md): React+Vite SPA·같은 출처 제공의 개요·장점·대안 비교.
 - [설계 재검토 목록](decisions/design-review.md): R-01~R-23의 선택·재검토 조건·대안·트레이드오프와 문제 분석 양식.
 - [초기 프로젝트 생성·범위 결정](implementation/000-initial-project.md): 당시 빌드·검증 결과와 ADR-0001.
 - [설계 산출물](artifacts/README.md): ERD·아키텍처·인프라 도식의 작성 기준과 상태.
