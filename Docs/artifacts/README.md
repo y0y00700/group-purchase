@@ -1,23 +1,32 @@
 # 설계 산출물
 
-현재 ERD·SA·인프라 도식은 작성 대기다. [021 최종 도식 계획](../implementation/plan/021-ci-and-reproducibility.md#diagrams)에 실제 migration·라우트·Compose 기준의 범위와 검증을 정리했다(021 C 세션 예정, A는 완료). 편집 원본 Mermaid `.mmd`와 열람용 SVG를 추천하며 실제 산출물을 만들 때 필요한 디렉터리를 생성한다.
+실제 migration·Gateway 라우트·Compose와 대조한 **현재 구현** 도식이다(021 C, 2026-12-06 KST, 기준 소스 `eae36ca`). 편집 원본은 Mermaid `.mmd`, 열람용 출력은 같은 이름의 `.svg`이며 각 설명 문서가 출력·원본·근거 파일을 연결한다. 향후 구성은 그리지 않았다.
 
-<a id="erd"></a>
+| 영역 | 설명 문서 | 도식(SVG · 원본) |
+|---|---|---|
+| <a id="erd"></a>ERD | [데이터 모델](erd/data-model.md) | [소유권 개요](erd/ownership-overview.svg) · [member](erd/member.svg) · [group_purchase](erd/group-purchase.svg) · [payment](erd/payment.svg) · [notification](erd/notification.svg) · [공통 Inbox·운영](erd/inbox-and-operations.svg) · [pg_mock](erd/pg-mock.svg) · [SQLite 수신기](erd/receivers-sqlite.svg) |
+| <a id="architecture"></a>시스템 구조 | [시스템 구조](sa/system-architecture.md) | [업무 실행 경로](sa/system-architecture.svg) · [설정·발견](sa/platform-config-discovery.svg) · [관측·운영 알림](sa/observability-alerting.svg) |
+| 대표 시퀀스 | [요청·복구 시퀀스](sa/request-and-recovery-flows.md) | [결제→PG→결과→알림](sa/flow-payment-success.svg) · [취소·늦은 승인·환불](sa/flow-cancel-late-approval-refund.svg) · [운영 재처리](sa/flow-operational-reprocess.svg) |
+| <a id="infrastructure"></a>인프라 | [로컬 Compose](infrastructure/local-compose.md) | [구성·포트·볼륨](infrastructure/local-compose.svg) · [기동 의존성](infrastructure/compose-startup.svg) |
 
-## ERD (`erd/`)
+각 `.svg` 옆에 같은 이름의 `.mmd`가 있다. 설계 의도는 [아키텍처](../design/architecture.md), [결제·메시지](../design/payment-and-messaging.md), [실행·관측](../design/operations.md)이 소유하고, 이 디렉터리는 구현된 결과만 그린다.
 
-서비스별 소유 데이터의 논리 모델부터 작성하고 물리 테이블·컬럼·제약은 구현 설계와 연결한다. 서비스 간 식별자 참조와 같은 DB의 FK를 구분한다. 근거는 [데이터와 트랜잭션](../design/payment-and-messaging.md#section-10)이다.
+<a id="regenerate"></a>
 
-<a id="architecture"></a>
+## 다시 그리기
 
-## 시스템 아키텍처 (`sa/`)
+`.mmd`를 고친 뒤 SVG를 다시 만든다. 021 C에서 실제 사용한 도구와 설정:
 
-서비스 책임·통신·시퀀스·데이터 소유권·복구·인증을 연결한다. [아키텍처](../design/architecture.md)와 [결제·메시지](../design/payment-and-messaging.md)를 따른다.
+- `@mermaid-js/mermaid-cli` 12.2.0(`mmdc`), Node.js 26.12.1, 브라우저는 로컬 Microsoft Edge(퍼피티어 Chrome 다운로드 없이 `executablePath` 지정)
+- Mermaid 설정: 기본 테마, 글꼴 `'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif`, 전역·flowchart `htmlLabels: false`, flowchart `wrappingWidth: 600`. 라벨이 HTML `foreignObject`가 아닌 SVG `<text>`로 출력된다(16개 모두 `foreignObject` 0개 확인, 열람은 Edge로만 확인)
 
-<a id="infrastructure"></a>
+```powershell
+# 저장소 밖의 임시 폴더에서 한 번 설치
+npm i @mermaid-js/mermaid-cli
+'{"executablePath":"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe","args":["--no-sandbox"]}' | Set-Content pp.json
+'{"theme":"default","htmlLabels":false,"themeVariables":{"fontFamily":"''Malgun Gothic'',''Apple SD Gothic Neo'',''Noto Sans KR'',sans-serif"},"flowchart":{"htmlLabels":false,"wrappingWidth":600}}' | Set-Content config.json
+# 도식 하나 다시 생성 (경로는 저장소 위치에 맞게)
+npx mmdc -p pp.json -c config.json -b white -i <저장소>\Docs\artifacts\erd\member.mmd -o <저장소>\Docs\artifacts\erd\member.svg
+```
 
-## 인프라 (`infrastructure/`)
-
-프로세스·네트워크·진입점·DB·Kafka·관측·운영 알림 경로와 포트·볼륨·비밀값·기동 조건을 표시한다. [실행·관측](../design/operations.md)을 따른다.
-
-각 산출물은 편집 원본과 SVG·PDF·HTML 등 열람용 출력을 함께 두고 관련 설계·결정·구현 기록을 연결한다. 목표 구성과 실제 실행·배포 상태, 논리 모델과 물리 모델을 구분한다.
+글자 폭은 생성한 PC의 글꼴로 계산된다. 다른 글꼴로 열면 긴 라벨이 상자 밖으로 조금 나갈 수 있으니, 다시 생성한 SVG는 브라우저로 열어 잘림을 확인한다.

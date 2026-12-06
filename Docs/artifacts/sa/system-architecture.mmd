@@ -1,0 +1,42 @@
+---
+title: 시스템 구조 ① 업무 실행 경로 — 실선 동기 HTTP, 굵은 선 Kafka, 원통은 각 서비스 소유 저장소
+---
+flowchart TB
+    U(["구매자 · 판매자 · 운영자"])
+    GW["api-gateway :8000<br/>세션 확인 · CSRF 검사 위임 · 역할 검사<br/>대상별 내부 credential 부착"]
+    U -->|"① HTTP · GP_SESSION · X-CSRF-TOKEN"| GW
+
+    MEM["member-service :8081<br/>로그인 · 세션 · 내부 인증 확인"]
+    GPS["group-purchase-service :8080<br/>모집 · 참여 · 결제 접수 · Saga"]
+    PAY["payment-service :8083<br/>PG 작업 · 운영 API만 공개"]
+    NOT["notification-service :8084<br/>HTTP 전달 · 운영 API만 공개"]
+
+    GW -->|"② 인증 확인 · 회원 API"| MEM
+    GW -->|"③ 업무 API · 운영 API"| GPS
+    GW -->|"③ 운영 API"| PAY
+    GW -->|"③ 운영 API"| NOT
+
+    MDB[("member DB")]
+    GDB[("group_purchase DB")]
+    PDB[("payment DB")]
+    NDB[("notification DB")]
+    MEM --- MDB
+    GPS --- GDB
+    PAY --- PDB
+    NOT --- NDB
+
+    K{{"Kafka 단일 브로커<br/>commands · results · notification.requests<br/>+ 소비자별 DLT"}}
+    GPS ==>|"④ Outbox: 결제 명령 · 알림 요청"| K
+    K ==>|"⑤ 결제 명령 Inbox"| PAY
+    PAY ==>|"⑦ Outbox: 결제 결과"| K
+    K ==>|"⑧ 결과 Inbox"| GPS
+    K ==>|"⑨ 알림 요청 Inbox"| NOT
+
+    PGM["pg-mock :8082"]
+    PGDB[("pg_mock DB<br/>별도 PostgreSQL")]
+    NMK["notification-mock :8085"]
+    NSQL[("SQLite 수신 원장")]
+    PAY -->|"⑥ HTTP Bearer · Idempotency-Key"| PGM
+    PGM --- PGDB
+    NOT -->|"⑩ HTTP Bearer · /deliveries"| NMK
+    NMK --- NSQL

@@ -1,0 +1,18 @@
+---
+title: 시스템 구조 ③ 관측·운영 알림 — Kafka·업무 알림 경로와 분리
+---
+flowchart LR
+    APPS["Spring 앱 8개<br/>config · eureka · gateway(:9000)<br/>member · group-purchase · payment<br/>notification · pg-mock"]
+    PROM["prometheus :9090<br/>15초 수집 · rules.yml"]
+    AM["alertmanager :9093"]
+    OAR["operations-alert-receiver :8090"]
+    OSQL[("SQLite<br/>operations-alerts.sqlite")]
+    GRA["grafana :3000"]
+
+    PROM -->|"직접 scrape · 앱별 Bearer<br/>/actuator/prometheus"| APPS
+    PROM -->|"alertmanager 지표 수집 (자기 자신도 수집)"| AM
+    PROM -->|"read credential · /metrics"| OAR
+    PROM -->|"발생 · 해소 경보"| AM
+    AM -->|"웹훅 · write credential<br/>POST /alerts"| OAR
+    OAR --- OSQL
+    GRA -->|"데이터소스 조회"| PROM

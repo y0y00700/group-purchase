@@ -1,0 +1,130 @@
+---
+title: payment DB (app 스키마) — 결제·PG 작업·결과 Outbox (Inbox·운영 테이블은 inbox-and-operations)
+---
+erDiagram
+    payment_attempts {
+        uuid payment_attempt_id PK "공동구매 saga_payment_attempts.id와 같은 값, FK 없음"
+        uuid group_purchase_id "논리 ID"
+        uuid participation_id "논리 ID"
+        bigint amount
+        text currency "KRW"
+        timestamptz approval_deadline
+        boolean stop_requested
+        text result "UNKNOWN|APPROVED|DECLINED|STOPPED_BEFORE_APPROVAL"
+        uuid pg_operation_id "PG 논리 ID"
+        timestamptz approved_at
+        text failure_code
+        uuid correlation_id
+        uuid causation_id
+        timestamptz created_at
+    }
+    payment_refunds {
+        uuid refund_id PK
+        uuid payment_attempt_id FK, UK
+        bigint amount
+        text currency
+        text result "UNKNOWN|REFUNDED"
+        uuid pg_operation_id
+        timestamptz refunded_at
+        text failure_code
+        uuid correlation_id
+        uuid causation_id
+    }
+    payment_intents {
+        uuid message_id PK "받은 명령 message_id"
+        uuid payment_attempt_id FK
+        uuid refund_id FK "nullable"
+        text command_type
+        text reason_code
+        timestamptz received_at
+    }
+    payment_operations {
+        text kind PK "APPROVAL|REFUND"
+        uuid business_id PK
+        uuid payment_attempt_id FK "UK(attempt,kind)"
+        text pg_key UK "approval:ID | refund:ID"
+        boolean external_started
+        text state "READY|IN_FLIGHT|FINISHED|SUSPENDED"
+        timestamptz next_attempt_at
+        uuid claim_id
+        timestamptz claim_until
+        bigint claim_count
+        bigint retry_count
+        timestamptz first_unresolved_at
+        text last_error_code
+        bigint recovery_version "trigger"
+        timestamptz recovery_created_at
+    }
+    payment_executions {
+        uuid claim_id PK
+        text kind FK "복합 FK"
+        uuid business_id FK "UK(kind,business,claim_number)"
+        bigint claim_number
+        text action "POST|LOOKUP"
+        timestamptz started_at
+        timestamptz claim_until
+        timestamptz finished_at
+        text outcome
+        text error_code
+        text observation
+    }
+    payment_deadline_decisions {
+        uuid payment_attempt_id PK, FK
+        timestamptz approval_deadline
+        timestamptz observed_at ">= approval_deadline"
+        text reason_code "DEADLINE_BEFORE_START"
+    }
+    outbox_streams {
+        text direction PK "PAYMENT_RESULTS"
+        uuid payment_attempt_id PK "FK 없음"
+        bigint last_sequence
+    }
+    outbox_messages {
+        uuid message_id PK
+        text message_type "PaymentApprovalResultReported | PaymentRefundResultReported"
+        text topic "gp.payment.results.v1"
+        text message_key "payment_attempt_id"
+        uuid group_purchase_id "FK 없음"
+        uuid participation_id "FK 없음"
+        uuid correlation_id
+        uuid causation_id
+        text direction "UK(direction,attempt,sequence)"
+        uuid payment_attempt_id "FK 없음"
+        bigint sequence
+        bytea envelope
+        timestamptz created_at
+        text status "READY|IN_FLIGHT|RETRY_WAIT|SUSPENDED|PUBLISHED"
+        timestamptz next_attempt_at
+        uuid claim_id
+        timestamptz claim_until
+        bigint claim_count
+        bigint retry_count
+        timestamptz first_failure_at
+        timestamptz last_failure_at
+        text last_error_code
+        timestamptz published_at
+        int kafka_partition
+        bigint kafka_offset
+        bigint recovery_version "trigger"
+        timestamptz recovery_created_at
+    }
+    outbox_delivery_attempts {
+        uuid claim_id PK
+        uuid message_id FK "UK(message,claim_number)"
+        bigint claim_number
+        timestamptz started_at
+        timestamptz claim_until
+        timestamptz finished_at
+        text outcome
+        text error_code
+        int kafka_partition
+        bigint kafka_offset
+    }
+
+    payment_attempts ||--o| payment_refunds : "전액 환불 1건"
+    payment_attempts ||--o{ payment_intents : "받은 명령"
+    payment_refunds ||--o{ payment_intents : "refund_id"
+    payment_attempts ||--o{ payment_operations : "APPROVAL/REFUND 각 1건"
+    payment_operations ||--o{ payment_executions : "POST/LOOKUP 실행권"
+    payment_attempts ||--o| payment_deadline_decisions : "시작 전 기한 경과"
+    outbox_messages ||--o{ outbox_delivery_attempts : "발행 시도"

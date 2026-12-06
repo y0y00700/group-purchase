@@ -1,0 +1,42 @@
+---
+title: 대표 흐름 ② 취소 뒤 늦은 승인 → 전액 환불 (취소 200은 환불 완료가 아님)
+---
+sequenceDiagram
+    autonumber
+    actor B as 구매자
+    participant G as api-gateway
+    participant S as group-purchase-service
+    participant SD as group_purchase DB
+    participant K as Kafka
+    participant P as payment-service
+    participant PD as payment DB
+    participant PG as pg-mock
+
+    B->>G: POST /api/participations/{id}/cancel<br/>GP_SESSION · X-CSRF-TOKEN · Idempotency-Key
+    G->>G: member 내부 인증 · BUYER · CSRF 확인
+    G->>S: 보호된 내부 호출
+    S->>SD: 공동구매 → 회차 → 참여 → 시도 잠금
+    alt 성사가 먼저 COMMIT됨
+        S-->>B: 409 PURCHASE_ALREADY_CONFIRMED
+    else 취소가 먼저 수락됨
+        S->>SD: 참여 CANCELLED · 승인 중단 명령 Outbox · 최초 200 COMMIT
+        S-->>B: 200 (환불 완료를 뜻하지 않음)
+        S->>K: PaymentApprovalStopRequested
+        K->>P: 중단 명령
+        P->>PD: Inbox · stop_requested COMMIT → offset commit
+        Note over P,PG: 이미 PG 승인이 시작돼 있었다면 중단이 늦을 수 있음
+        PG-->>P: 승인 SUCCEEDED (늦은 승인)
+        P->>PD: APPROVED · 결과 Outbox COMMIT
+        P->>K: PaymentApprovalResultReported
+        K->>S: 늦은 승인 결과
+        S->>SD: Inbox · 참여 REFUND_PENDING · saga_refunds(REQUESTED) · 환불 명령 Outbox COMMIT
+        S->>K: PaymentRefundRequested (같은 시도 key, 다음 sequence)
+        K->>P: 환불 명령
+        P->>PD: Inbox · payment_refunds · REFUND 작업 COMMIT → offset commit
+        P->>PG: POST 전액 환불 (Idempotency-Key = refund:ID)
+        PG-->>P: SUCCEEDED (승인 1건당 전액 환불 1건)
+        P->>PD: REFUNDED · 결과 Outbox COMMIT
+        P->>K: PaymentRefundResultReported
+        K->>S: 실제 환불 결과
+        S->>SD: Inbox · 참여 REFUNDED (실제 REFUNDED일 때만) COMMIT
+    end

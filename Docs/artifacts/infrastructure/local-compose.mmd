@@ -1,0 +1,68 @@
+---
+title: 로컬 단일 호스트 Compose — 호스트 포트(일반 / 020) → 컨테이너 포트, 기본 네트워크 1개, named volume 8개
+---
+flowchart LR
+    subgraph HOST["호스트 127.0.0.1 (외부 인터페이스에 열지 않음)"]
+        direction TB
+        HP1["8000 / 20000 → gateway 8000 (공개 업무)"]
+        HP2["— / 20900 → gateway 9000 (관리, 일반 실행은 미공개)"]
+        HP3["8888 / 20888 · 8761 / 20761<br/>8081 / 20081 · 8080 / 20080<br/>8083 / 20083 · 8084 / 20084"]
+        HP4["8082 / 20082 · 8085 / 20085"]
+        HP5["5432 / 20432 · 55433 / 20433<br/>9092 / 20092"]
+        HP6["9090 / 20990 · 9093 / 20993<br/>3000 / 20300 · 8090 / 20090"]
+    end
+
+    subgraph NET["Compose 기본 네트워크 (project_default) · 서비스 이름으로 통신"]
+        direction TB
+        GW["api-gateway :8000 / :9000"]
+        PLAT["config-server :8888<br/>eureka-server :8761"]
+        APPS["member :8081 · group-purchase :8080<br/>payment :8083 · notification :8084"]
+        MOCK["pg-mock :8082<br/>notification-mock :8085"]
+        PG[("postgres :5432")]
+        PGM[("pg-mock-postgres :5432")]
+        KAF[("kafka INTERNAL :19092<br/>HOST :9092 · CONTROLLER :9093")]
+        KI["kafka-init (일회성, 토픽 6개 생성 후 종료)"]
+        OBS["prometheus :9090 · alertmanager :9093<br/>grafana :3000"]
+        OAR["operations-alert-receiver :8090"]
+    end
+
+    subgraph VOL["named volume 8개 (down으로 지우지 않음)"]
+        direction TB
+        V1[("postgres-data")]
+        V2[("pg-mock-postgres-data")]
+        V3[("kafka-data")]
+        V4[("notification-ledger")]
+        V5[("operations-alert-ledger")]
+        V6[("prometheus-data")]
+        V7[("alertmanager-data")]
+        V8[("grafana-data")]
+    end
+
+    SEC[/"./secrets/* → /run/secrets/*<br/>서비스별 필요한 secret만 마운트"/]
+    CR[/"./config-repo → /config-repo (ro)"/]
+    CONF[/"infrastructure/* 설정·init 스크립트 (ro)"/]
+
+    HP1 --> GW
+    HP2 --> GW
+    HP3 --> PLAT
+    HP3 --> APPS
+    HP4 --> MOCK
+    HP5 --> PG
+    HP5 --> PGM
+    HP5 --> KAF
+    HP6 --> OBS
+    HP6 --> OAR
+
+    PG --- V1
+    PGM --- V2
+    KAF --- V3
+    MOCK --- V4
+    OAR --- V5
+    OBS --- V6
+    OBS --- V7
+    OBS --- V8
+    KI -->|"kafka:19092"| KAF
+
+    SEC -.-> NET
+    CR -.-> PLAT
+    CONF -.-> NET

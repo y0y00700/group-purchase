@@ -1,0 +1,218 @@
+---
+title: group_purchase DB (app 스키마) — 업무·멱등성·Saga·Outbox (Inbox·운영 테이블은 inbox-and-operations)
+---
+erDiagram
+    group_purchases {
+        uuid id PK
+        uuid seller_id "회원 논리 ID, FK 없음"
+        text status "DRAFT|RECRUITING|PAYMENT_OPEN|CHECKING_RESULTS|CONFIRMED|EXPIRED"
+        text product_name
+        text product_description
+        bigint unit_price
+        int base_quantity "10~1000000"
+        timestamptz final_deadline
+        int initial_recruitment_target "(base*6+4)/5"
+        bigint draft_version
+        int recruited_quantity
+        int paid_quantity
+        int reserved_quantity "paid+reserved <= base"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz published_at
+        timestamptz decided_at
+        timestamptz saga_next_at
+        bigint saga_retry_count
+        text saga_error_code
+        boolean saga_suspended
+    }
+    group_purchase_idempotency {
+        uuid member_id PK
+        text operation PK "REGISTER|REVISE|PUBLISH"
+        varchar idempotency_key PK
+        int fingerprint_version
+        bytea fingerprint "32 bytes"
+        uuid purchase_id FK "nullable"
+        int response_status
+        text response_body
+        text response_location
+        timestamptz created_at
+    }
+    purchase_rounds {
+        uuid id PK
+        uuid group_purchase_id FK "UK(gp,number), 미종료 1개 부분 UK"
+        int number
+        text state "RECRUITING|PAYMENT_OPEN|CHECKING_RESULTS|CLOSED"
+        int target_quantity
+        int applied_quantity
+        timestamptz opened_at
+        timestamptz approval_deadline
+        timestamptz closed_at
+    }
+    participations {
+        uuid id PK
+        uuid group_purchase_id FK
+        uuid round_id FK "nullable 컬럼"
+        uuid buyer_id "회원 논리 ID, FK 없음"
+        int quantity
+        bigint unit_price
+        text status "APPLIED|CANCELLED|PAID|CONFIRMED|REFUND_PENDING|REFUNDED"
+        timestamptz applied_at
+        timestamptz cancelled_at
+    }
+    participation_idempotency {
+        uuid buyer_id PK
+        text operation PK "APPLY|CANCEL"
+        varchar idempotency_key PK
+        int fingerprint_version
+        bytea fingerprint
+        uuid participation_id FK "nullable"
+        int response_status
+        text response_body
+        text response_location
+        timestamptz created_at
+    }
+    saga_payment_attempts {
+        uuid id PK "결제 서비스 payment_attempt_id와 같은 값"
+        uuid participation_id FK "미적용 시도 1개 부분 UK"
+        uuid round_id FK
+        uuid group_purchase_id FK
+        bigint amount
+        text currency "KRW"
+        int quantity
+        timestamptz approval_deadline
+        timestamptz accepted_at
+        timestamptz updated_at
+        text progress "IN_PROGRESS|CHECKING_RESULT|APPLIED"
+        text result "UNKNOWN|APPROVED|DECLINED|STOPPED_BEFORE_APPROVAL"
+        text reservation "HELD|CONVERTED|RELEASED"
+        boolean stop_requested
+        uuid pg_operation_id "PG 논리 ID"
+        timestamptz approved_at
+        bigint last_sequence
+        jsonb last_payload
+        jsonb terminal_payload
+        timestamptz result_applied_at
+    }
+    saga_refunds {
+        uuid id PK
+        uuid payment_attempt_id FK, UK
+        bigint amount
+        text currency
+        uuid approval_operation_id "PG 논리 ID"
+        text reason_code
+        text progress "REQUESTED|CHECKING_RESULT|REFUNDED"
+        uuid pg_operation_id
+        timestamptz refunded_at
+        bigint last_sequence
+        jsonb last_payload
+        jsonb terminal_payload
+        timestamptz requested_at
+        timestamptz result_applied_at
+    }
+    saga_payment_idempotency {
+        uuid buyer_id PK
+        text operation PK "REQUEST_PAYMENT"
+        varchar idempotency_key PK
+        int fingerprint_version
+        uuid participation_id FK
+        uuid payment_attempt_id FK "nullable"
+        text response_body
+        text response_location
+    }
+    saga_tasks {
+        uuid id PK
+        uuid group_purchase_id FK
+        uuid round_id FK "UK(round_id,kind)"
+        text kind "CONFIRM|CLOSE|EXPIRE"
+        text state "READY|IN_FLIGHT|FINISHED|SUSPENDED"
+        uuid cursor_id
+        timestamptz next_attempt_at
+        uuid claim_id
+        timestamptz claim_until
+        bigint retry_count
+        text last_error_code
+        bigint recovery_version "trigger"
+        timestamptz recovery_created_at
+        timestamptz created_at
+    }
+    saga_executions {
+        uuid claim_id PK
+        uuid task_id FK
+        timestamptz started_at
+        timestamptz finished_at
+        text outcome
+        text error_code
+        uuid cursor_id
+    }
+    saga_notifications {
+        uuid id PK
+        uuid round_id FK "UK(round,participation,type)"
+        uuid participation_id FK
+        text notification_type
+        uuid message_id FK
+    }
+    outbox_streams {
+        text direction PK "PAYMENT_COMMANDS"
+        uuid payment_attempt_id PK "FK 없음"
+        bigint last_sequence
+    }
+    outbox_messages {
+        uuid message_id PK
+        text message_type "결제 명령 3종 | NotificationRequested"
+        text topic "gp.payment.commands.v1 | gp.notification.requests.v1"
+        text message_key
+        uuid group_purchase_id "FK 없음"
+        uuid participation_id "FK 없음"
+        uuid correlation_id
+        uuid causation_id
+        text direction "UK(direction,attempt,sequence)"
+        uuid payment_attempt_id
+        bigint sequence
+        bytea envelope "1~65536 bytes"
+        timestamptz created_at
+        text status "READY|IN_FLIGHT|RETRY_WAIT|SUSPENDED|PUBLISHED"
+        timestamptz next_attempt_at
+        uuid claim_id
+        timestamptz claim_until
+        bigint claim_count
+        bigint retry_count
+        timestamptz first_failure_at
+        timestamptz last_failure_at
+        text last_error_code
+        timestamptz published_at
+        int kafka_partition
+        bigint kafka_offset
+        bigint recovery_version "trigger"
+        timestamptz recovery_created_at
+    }
+    outbox_delivery_attempts {
+        uuid claim_id PK
+        uuid message_id FK "UK(message,claim_number)"
+        bigint claim_number
+        timestamptz started_at
+        timestamptz claim_until
+        timestamptz finished_at
+        text outcome "IN_FLIGHT|EXPIRED|PUBLISHED|RETRY_WAIT|SUSPENDED"
+        text error_code
+        int kafka_partition
+        bigint kafka_offset
+    }
+
+    group_purchases ||--o{ group_purchase_idempotency : "purchase_id"
+    group_purchases ||--o{ purchase_rounds : "회차"
+    group_purchases ||--o{ participations : "참여"
+    purchase_rounds ||--o{ participations : "round_id"
+    participations ||--o{ participation_idempotency : "participation_id"
+    participations ||--o{ saga_payment_attempts : "결제 시도"
+    purchase_rounds ||--o{ saga_payment_attempts : "round_id"
+    group_purchases ||--o{ saga_payment_attempts : "group_purchase_id"
+    saga_payment_attempts ||--o| saga_refunds : "전액 환불 1건"
+    participations ||--o{ saga_payment_idempotency : "participation_id"
+    saga_payment_attempts ||--o{ saga_payment_idempotency : "payment_attempt_id"
+    group_purchases ||--o{ saga_tasks : "group_purchase_id"
+    purchase_rounds ||--o{ saga_tasks : "정리 작업"
+    saga_tasks ||--o{ saga_executions : "실행권"
+    purchase_rounds ||--o{ saga_notifications : "round_id"
+    participations ||--o{ saga_notifications : "participation_id"
+    outbox_messages ||--o{ saga_notifications : "message_id"
+    outbox_messages ||--o{ outbox_delivery_attempts : "발행 시도"

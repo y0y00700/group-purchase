@@ -1,0 +1,32 @@
+---
+title: member DB (app 스키마) — 회원·역할·Spring Session
+---
+erDiagram
+    members {
+        uuid member_id PK
+        varchar login_id UK "a-z0-9._- 3~50자"
+        varchar password_hash "{bcrypt} 접두"
+        varchar status "ACTIVE | DISABLED"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    member_roles {
+        uuid member_id PK, FK "ON DELETE CASCADE"
+        varchar role PK "BUYER | SELLER | OPERATOR"
+    }
+    SPRING_SESSION {
+        char PRIMARY_ID PK
+        char SESSION_ID UK
+        bigint CREATION_TIME
+        bigint LAST_ACCESS_TIME
+        int MAX_INACTIVE_INTERVAL
+        bigint EXPIRY_TIME "index"
+        varchar PRINCIPAL_NAME "index, FK 없음"
+    }
+    SPRING_SESSION_ATTRIBUTES {
+        char SESSION_PRIMARY_ID PK, FK "ON DELETE CASCADE"
+        varchar ATTRIBUTE_NAME PK
+        bytea ATTRIBUTE_BYTES
+    }
+    members ||--o{ member_roles : "역할"
+    SPRING_SESSION ||--o{ SPRING_SESSION_ATTRIBUTES : "속성"

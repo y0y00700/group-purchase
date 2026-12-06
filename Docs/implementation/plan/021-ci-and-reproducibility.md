@@ -1,6 +1,6 @@
 # 021. CI 확장·재현 문서·최종 도식 계획
 
-작성일 2026-12-04 KST · 상태 **구현 중: 추천 구성 진행 합의, 세션 A(CI) 로컬 구현·검증 완료([결과](../021-ci-and-reproducibility.md#session-a)), 세션 B(재현 문서) 로컬 구현·검증 완료([결과](../021-ci-and-reproducibility.md#session-b)), C 미착수**.
+작성일 2026-12-04 KST · 상태 **로컬 구현·검증 완료(2026-12-06, 21/21): 세션 A(CI)·B(재현 문서)·C(도식) 완료([A](../021-ci-and-reproducibility.md#session-a), [B](../021-ci-and-reproducibility.md#session-b), [C](../021-ci-and-reproducibility.md#session-c), [최종 평가](../021-ci-and-reproducibility.md#final-evaluation))**.
 
 <a id="execution-summary"></a>
 
@@ -202,9 +202,9 @@ ERD는 서비스별 여러 장으로 나눌 수 있다. 핵심 업무 관계만 
 - [x] 증거 staging·목록/해시·누락 실패·민감정보 제외를 확인했다. 원격 artifact는 실제 확인했을 때만 보관 성공으로 표시했다. (A: 로컬 확인, 원격 artifact 미확인)
 - [x] README·runbook·CI 안내가 최신 구성과 기본 소비 비활성/명시 활성화·재개·볼륨 보존을 정확히 설명한다. (B: [실행·재현 안내](../../runbook.md), [CI 안내](../../ci.md). 일반 기동은 문서 명령으로 새로 실행해 대조)
 - [x] 필수 재현 자료가 Git 추적 파일로 제공되며 로컬 학습 문서가 없어도 최초 실행과 판정을 이해할 수 있다. (B: README·runbook·CI 안내는 Git 추적 문서만 연결에 필수로 쓴다)
-- [ ] ERD·구조·대표 시퀀스·인프라의 원본/출력이 있고 소유권·FK·offset/DB·독립 운영 알림이 실제 구현과 일치한다.
-- [ ] 모든 SVG를 열어 확인하고 문서 링크/앵커·원본/출력 연결을 점검했다.
-- [ ] 결과 문서에 실제 변경·새 검증/재사용/미검증·사용자 직접 테스트·남은 한계·최종 평가를 기록하고 학습 문서와 인계를 갱신했다.
+- [x] ERD·구조·대표 시퀀스·인프라의 원본/출력이 있고 소유권·FK·offset/DB·독립 운영 알림이 실제 구현과 일치한다. (C: [설계 산출물](../../artifacts/README.md), [소스 대조](../021-ci-and-reproducibility.md#session-c-cross-check))
+- [x] 모든 SVG를 열어 확인하고 문서 링크/앵커·원본/출력 연결을 점검했다. (C: SVG 16개 Edge 열람, 링크 오류 0. GitHub 웹 표시는 미확인)
+- [x] 결과 문서에 실제 변경·새 검증/재사용/미검증·사용자 직접 테스트·남은 한계·최종 평가를 기록하고 학습 문서와 인계를 갱신했다. (C: [직접 테스트](../021-ci-and-reproducibility.md#session-c-user-test), [최종 평가](../021-ci-and-reproducibility.md#final-evaluation))
 
 위 항목을 충족하면 **021 로컬 구현·검증 완료(21/21)**로 표시할 수 있다. 원격 CI 성공·수동 Actions 실행·Ruleset 적용 여부는 확인 시점과 SHA를 붙여 별도 표시한다. 미조회/진행 중을 성공으로 바꾸지 않으며 외부 배포·실서비스 운영 완료를 뜻하지 않는다.
 
@@ -214,6 +214,6 @@ ERD는 서비스별 여러 장으로 나눌 수 있다. 핵심 업무 관계만 
 
 > `group-purchase`의 `AGENTS.md`, `Docs/handoff.md`, `Docs/implementation/plan/021-ci-and-reproducibility.md` 실행 요약을 읽고, 검토·확정된 021 A(CI) 범위를 구현·필수 검증·결과 기록까지 진행해줘. 최신 main/PR/head CI와 브랜치 기준을 먼저 확인하고 현재 미커밋 설계 문서를 보존해줘. 기존 6개 job·020 원장/볼륨/offset·제품 설정을 유지하며, 수동 전체 통합 검증과 실제 수집되는 증거를 연결해줘. B/C는 이 세션에서 구현하지 말고 다음 작업을 인계해줘. push/PR 작업 후 CI 완료 대기·반복 조회는 하지 말고 당시 상태와 Checks를 알려줘.
 
-2026-12-04 사용자가 추천 구성으로 A 구현을 요청해 진행했다. 다음 B·C 인계는 [A 결과의 인계](../021-ci-and-reproducibility.md#session-a-handoff)를 따른다.
+2026-12-04 사용자가 추천 구성으로 A 구현을 요청해 진행했고, 2026-12-06 B·C를 마쳐 021을 완료했다. 다음 작업은 [C 결과의 다음 작업](../021-ci-and-reproducibility.md#session-c-handoff)대로 [022 화면](022-frontend.md#execution-summary)이다.
 
 [구현 목록](../README.md) · [전체 로드맵](roadmap.md) · [짧은 인계](../../handoff.md)

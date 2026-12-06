@@ -6,8 +6,9 @@
 
 ## 목표와 현재 상태
 
-- 다음 단계: [021 CI 확장·재현 문서·최종 도식 계획](implementation/plan/021-ci-and-reproducibility.md#execution-summary)을 진행 중이다. **A(CI·수동 통합 검증·증거 수집)·B(재현 문서) 로컬 구현·검증 완료**([B 결과](implementation/021-ci-and-reproducibility.md#session-b)), 다음은 C(도식·최종 대조)다. 최초 실행과 판정은 [실행·재현 안내](runbook.md), 자동 검사는 [CI 안내](ci.md)를 본다.
-- 최근 완료: [020 전체 흐름·장애·부하 검증](implementation/plan/020-full-system-verification.md#execution-summary)은 사용자 직접 작성을 제외한 [5개 세션](implementation/plan/020-full-system-verification.md#session-split)의 **로컬 구현·검증 완료**다. A·B1~B12, k6 6셀, Outbox drain continuation(10RPS 완료 p95 약 490초 → 15~18초)과 관련 재검증을 마쳤다. [결과·완료 평가·직접 테스트](implementation/020-full-system-verification.md#final-evaluation) · [적용 설명](explanations/full-system-verification.md). 완료 20/21·잔여 021 1개, 2026-12-04 PR #21 병합을 확인했다. 최신 PR/CI는 [인계](handoff.md)를 따른다.
+- 다음 단계: [022 구매자·판매자 화면](implementation/plan/022-frontend.md#execution-summary) 구현에 착수한다(설계 확정, 미착수).
+- 최근 완료: [021 CI 확장·재현 문서·최종 도식](implementation/plan/021-ci-and-reproducibility.md#execution-summary)은 **A(CI)·B(재현 문서)·C(도식) 로컬 구현·검증 완료(21/21)**다. 최초 실행과 판정은 [실행·재현 안내](runbook.md), 자동 검사는 [CI 안내](ci.md), 구현 기준 도식은 [설계 산출물](artifacts/README.md)을 본다. [결과·최종 평가](implementation/021-ci-and-reproducibility.md#final-evaluation). 최신 PR/CI는 [인계](handoff.md)를 따른다.
+- 이전 완료: [020 전체 흐름·장애·부하 검증](implementation/plan/020-full-system-verification.md#execution-summary)은 직접 작성을 제외한 5개 세션의 **로컬 구현·검증 완료**다. A·B1~B12, k6 6셀, Outbox drain continuation(10RPS 완료 p95 약 490초 → 15~18초). [결과·완료 평가](implementation/020-full-system-verification.md#final-evaluation) · [적용 설명](explanations/full-system-verification.md).
 - 이전 완료: [019 관측 환경](implementation/plan/019-observability-environment.md#execution-summary)은 **A/B/C 구현·검증·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료**다. [019 결과·PowerShell 직접 테스트·HTTP 흐름](implementation/019-observability-environment.md) · [적용 설명](explanations/observability-environment.md). 최신 PR/CI는 [인계](handoff.md)가 관리한다.
 - 이전 완료: [011 Kafka 결과·직접 작성·테스트](implementation/011-kafka-message-contract.md). 기준 구현 검증 후 여섯 구간의 **사용자 작성·묶음 리뷰·로컬 재검증을 완료**했다. [실제 설정·코드 역할](explanations/kafka-message-contract.md) · [메시지/커밋 로그 관찰](learning/questions/kafka-011-observe-message-flow.md). 최신 브랜치·PR/CI는 [인계](handoff.md)를 따른다.
 - 최근 완료: [012 Outbox 발행](implementation/plan/012-outbox-publishing.md#execution-summary), 2026-11-25 사용자 작성·묶음 리뷰·관련 재검증·임시 표식 정리 완료. [최종 결과·직접 테스트](implementation/012-outbox-publishing.md#final-results) · [실제 적용 설명](explanations/outbox-publishing.md).
@@ -47,7 +48,7 @@
 - [프론트엔드 기술 선택](decisions/frontend-stack.md): React+Vite SPA·같은 출처 제공의 개요·장점·대안 비교.
 - [설계 재검토 목록](decisions/design-review.md): R-01~R-23의 선택·재검토 조건·대안·트레이드오프와 문제 분석 양식.
 - [초기 프로젝트 생성·범위 결정](implementation/000-initial-project.md): 당시 빌드·검증 결과와 ADR-0001.
-- [설계 산출물](artifacts/README.md): ERD·아키텍처·인프라 도식의 작성 기준과 상태.
+- [설계 산출물](artifacts/README.md): 실제 migration·라우트·Compose 기준 ERD·시스템 구조·대표 시퀀스·인프라 도식(SVG·Mermaid 원본).
 
 ## 문서 관리
 

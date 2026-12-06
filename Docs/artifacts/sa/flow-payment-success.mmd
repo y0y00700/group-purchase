@@ -1,0 +1,60 @@
+---
+title: 대표 흐름 ① 결제 접수 → PG 승인 → 결과 반영 → 성사 알림 (각 화살표 사이의 DB commit은 서비스별로 독립)
+---
+sequenceDiagram
+    autonumber
+    actor B as 구매자
+    participant G as api-gateway :8000
+    participant M as member-service
+    participant S as group-purchase-service
+    participant SD as group_purchase DB
+    participant K as Kafka
+    participant P as payment-service
+    participant PD as payment DB
+    participant PG as pg-mock (+ pg_mock DB)
+    participant N as notification-service
+    participant R as notification-mock (SQLite)
+
+    B->>G: GET /api/auth/csrf (GP_SESSION 쿠키)
+    G->>M: 회원 라우트 전달
+    M-->>G: CSRF 토큰
+    G-->>B: CSRF 토큰
+    B->>G: POST /api/participations/{id}/payment-attempts<br/>GP_SESSION · X-CSRF-TOKEN · Idempotency-Key
+    G->>M: POST /internal/auth/check (X-Internal-Credential · 세션 · CSRF)
+    alt 세션 없음 / CSRF 불일치 / BUYER 아님
+        M-->>G: 거절
+        G-->>B: 401 또는 403 (업무 서비스 호출 없음)
+    else 통과
+        M-->>G: 회원 ID · 역할
+        G->>S: 쿠키·CSRF 제거, 내부 credential · X-Authenticated-Member-Id · Roles
+        S->>SD: 시도 · 수량 확보(HELD) · 승인 명령 Outbox · 202 멱등 응답 한 트랜잭션 COMMIT
+        S-->>B: 202 Accepted · Location (접수일 뿐 승인·성사 아님)
+    end
+
+    Note over S,K: Outbox 발행기는 별도 주기(10000ms/50건)로 동작
+    S->>K: gp.payment.commands.v1 (key = paymentAttemptId)
+    S->>SD: PUBLISHED · partition/offset 기록
+    K->>P: PaymentApprovalRequested
+    P->>PD: Inbox · 시도 · PG 작업(READY) COMMIT
+    P->>K: 처리한 다음 offset commit (DB COMMIT 뒤)
+    P->>PD: 실행권 · external_started COMMIT
+    P->>PG: POST 승인 (Bearer · Idempotency-Key = approval:ID)
+    PG-->>P: SUCCEEDED · operationId · 완료 시각 (PG 원장은 PG DB에 별도 COMMIT)
+    Note over P,PG: 응답 유실 시 같은 키로 GET 조회 후 필요할 때만 같은 POST 재시도
+    P->>PD: APPROVED · 결과 Outbox COMMIT
+    P->>K: gp.payment.results.v1
+    K->>S: PaymentApprovalResultReported
+    S->>SD: Inbox · 확보 전환(CONVERTED) · paid 집계 COMMIT
+    S->>K: offset commit
+    opt 결제 수량이 기준 수량에 도달
+        S->>SD: CONFIRMED 결정 · 참여자별 NotificationRequested Outbox COMMIT
+        S->>K: gp.notification.requests.v1 (key = groupPurchaseId)
+        K->>N: NotificationRequested
+        N->>N: Inbox · 안내 · 전달 작업(READY) COMMIT → offset commit
+        N->>R: POST /deliveries (Bearer) · 고정 요청
+        R-->>N: 201/200 receipt (ACCEPTED)
+        N->>N: ACCEPTED COMMIT
+    end
+    B->>G: GET /api/payment-attempts/mine/{id}
+    G->>S: 인증 후 본인 조회
+    S-->>B: 200 결과 (미완료면 Retry-After: 2)

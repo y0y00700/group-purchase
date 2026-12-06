@@ -1,0 +1,55 @@
+---
+title: notification DB (app 스키마) — 안내·HTTP 전달 작업 (Kafka 발행 Outbox 없음, Inbox·운영 테이블은 inbox-and-operations)
+---
+erDiagram
+    notifications {
+        uuid id PK
+        uuid group_purchase_id "논리 ID, UK(gp,round,participation,type,channel)"
+        uuid round_id "논리 ID"
+        uuid participation_id "논리 ID"
+        uuid buyer_id "논리 ID"
+        varchar notification_type "PAYMENT_OPENED|BUYER_CANCELLED|PURCHASE_CONFIRMED|PURCHASE_EXPIRED"
+        varchar channel "TEST_HTTP"
+        int fingerprint_version
+        bytea facts
+        bytea request "<= 65536 bytes, 고정 요청"
+        timestamptz created_at
+        timestamptz opened_at
+        timestamptz approval_deadline
+        bigint amount
+        varchar currency "KRW"
+        text detail_path "/api/participations/mine/ID"
+    }
+    notification_deliveries {
+        uuid notification_id PK, FK
+        varchar state "READY|IN_FLIGHT|RETRY_WAIT|ACCEPTED|EXPIRED|SUSPENDED"
+        varchar next_action "POST|LOOKUP"
+        timestamptz next_at
+        uuid claim_id
+        timestamptz claim_until
+        int attempts
+        timestamptz first_failed_at
+        varchar error_code
+        text receipt "ACCEPTED/EXPIRED일 때 필수"
+        timestamptz updated_at
+        bigint recovery_version "trigger"
+        timestamptz recovery_created_at
+    }
+    notification_delivery_attempts {
+        uuid id PK
+        uuid notification_id FK "UK(notification,number)"
+        int number
+        timestamptz started_at
+        boolean external_started
+        varchar action "POST|LOOKUP"
+        timestamptz lookup_started_at
+        timestamptz lookup_ended_at
+        varchar lookup_outcome
+        timestamptz post_started_at
+        timestamptz ended_at
+        varchar outcome
+        varchar post_outcome
+    }
+
+    notifications ||--o| notification_deliveries : "전달 작업(같은 Inbox 트랜잭션에서 생성)"
+    notification_deliveries ||--o{ notification_delivery_attempts : "시도"

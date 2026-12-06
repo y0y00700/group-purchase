@@ -1,0 +1,177 @@
+---
+title: Inbox·운영 복구 테이블 — group_purchase·payment·notification DB에 각각 따로 존재(같은 구조, 서로 FK 없음)
+---
+erDiagram
+    inbox_processed_messages {
+        varchar consumer_role PK
+        uuid message_id PK
+        varchar message_type
+        uuid business_id
+        uuid correlation_id
+        bigint sequence
+        bytea fingerprint "32 bytes"
+        varchar topic_id
+        int partition
+        bigint offset_value
+        timestamptz processed_at
+    }
+    inbox_failures {
+        uuid failure_id PK
+        varchar consumer_group "UK(group,topic_id,partition,offset)"
+        varchar consumer_role
+        varchar topic
+        varchar topic_id
+        int partition
+        bigint offset_value
+        uuid message_id
+        uuid business_id
+        bytea raw_key "원본 보존"
+        bytea raw_value "원본 보존"
+        bytea raw_headers
+        bigint record_timestamp
+        varchar timestamp_type
+        int leader_epoch
+        varchar error_code
+        timestamptz first_failed_at
+        timestamptz last_failed_at
+        varchar recovery_state "UNRESOLVED|RECOVERED"
+        varchar dlt_state "NOT_REQUIRED|PENDING|IN_FLIGHT|DLT_STORED|RETRY_WAIT|DLT_BLOCKED"
+        timestamptz dlt_next_at
+        uuid dlt_claim_id
+        timestamptz dlt_claim_until
+        int dlt_attempts
+        int dlt_partition
+        bigint dlt_offset
+        varchar dlt_error
+        bigint recovery_version "trigger"
+        timestamptz recovery_created_at
+    }
+    inbox_partition_states {
+        varchar consumer_group PK
+        varchar topic PK
+        int partition PK
+        varchar consumer_role
+        varchar topic_id
+        int partition_count
+        bigint next_offset "다음 처리 위치"
+        uuid owner_token
+        bigint state_version
+        varchar state "ACTIVE|RETRY_WAIT|HALTED|OFFSET_GAP|RECOVERING"
+        uuid failure_id FK
+        bigint failure_offset
+        timestamptz retry_at
+        varchar reason
+        timestamptz updated_at
+        bigint hold_version "trigger"
+        uuid recovery_request_id "FK 없음"
+        timestamptz created_at
+    }
+    inbox_attempts {
+        uuid attempt_id PK
+        varchar consumer_group "원본 위치로 논리 연결, FK 없음"
+        varchar consumer_role
+        varchar topic_id
+        int partition
+        bigint offset_value
+        varchar phase "HANDLE|DLT"
+        int attempt_number
+        boolean budget_charged
+        timestamptz started_at
+        timestamptz ended_at
+        varchar outcome
+        varchar error_code
+        uuid operation_request_id FK
+        uuid operation_cycle_id FK
+    }
+    operation_requests {
+        uuid id PK
+        uuid actor_id "운영자 회원 논리 ID"
+        text action
+        text target_key "미종료 요청 1개 부분 UK"
+        text command
+        uuid failure_id FK
+        text source_sha256
+        text status "QUEUED|RUNNING|RETRY_WAIT|WAITING_DEPENDENCY|SUSPENDED|COMPLETED|REJECTED_STALE|WITHDRAWN"
+        text phase "PENDING|DB_APPLIED|OFFSET_CONFIRMED|RESUMED|COMPLETED"
+        bigint version
+        int current_cycle
+        text result_code
+        text error_code
+        bigint safe_offset
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    operation_cycles {
+        uuid id PK
+        uuid request_id FK "UK(request,number), ACTIVE 1개 부분 UK"
+        int number
+        uuid actor_id
+        text reason
+        text state "ACTIVE|SUSPENDED|CLOSED"
+        int failures
+        int takeovers
+        bigint runnable_ms
+        timestamptz next_at
+        timestamptz observed_at
+        timestamptz last_progress_at
+        timestamptz created_at
+    }
+    operation_executions {
+        uuid id PK
+        uuid request_id FK "열린 실행 1개 부분 UK"
+        uuid cycle_id FK
+        uuid owner_token
+        timestamptz claimed_at
+        timestamptz claim_until
+        timestamptz ended_at
+        text phase
+        text outcome
+        text error_code
+    }
+    operation_idempotency {
+        uuid actor_id PK
+        text operation PK
+        varchar key PK
+        text fingerprint
+        uuid request_id FK
+        text response
+        timestamptz created_at
+    }
+    operation_audit_events {
+        bigint id PK "identity"
+        uuid actor_id
+        uuid request_id FK
+        uuid cycle_id FK
+        uuid execution_id FK
+        text event
+        text details
+        timestamptz created_at
+    }
+    inbox_source_dispositions {
+        text consumer_group PK
+        text consumer_role PK
+        text topic_id PK
+        int partition PK
+        bigint offset_value PK
+        uuid failure_id FK
+        text source_sha256
+        uuid request_id FK
+        uuid actor_id
+        text evidence
+        text disposition "TERMINATED"
+        timestamptz created_at
+    }
+
+    inbox_failures ||--o{ inbox_partition_states : "보류 원인"
+    inbox_failures ||--o{ operation_requests : "failure_id"
+    operation_requests ||--o{ operation_cycles : "회차"
+    operation_requests ||--o{ operation_executions : "실행"
+    operation_cycles ||--o{ operation_executions : "cycle_id"
+    operation_requests ||--o{ operation_idempotency : "멱등 응답"
+    operation_requests ||--o{ operation_audit_events : "감사"
+    operation_cycles ||--o{ operation_audit_events : "cycle_id"
+    operation_executions ||--o{ operation_audit_events : "execution_id"
+    inbox_failures ||--o{ inbox_source_dispositions : "별도 종결"
+    operation_requests ||--o{ inbox_source_dispositions : "request_id"
+    operation_requests ||--o{ inbox_attempts : "운영 재처리 시도"
+    operation_cycles ||--o{ inbox_attempts : "operation_cycle_id"

@@ -10,6 +10,8 @@
 
 기본 실행 환경은 단일 호스트의 Docker Compose입니다. 상시 서비스 16개가 같은 Compose 네트워크에서 통신하고, `kafka-init`은 업무 토픽과 실패 메시지 보관용 토픽을 준비한 뒤 종료합니다. 아래 그림의 포트는 기본 설정값입니다. [Compose 정의](compose.yml)
 
+아래는 요약 그림입니다. 실제 migration·라우트·Compose와 대조한 상세 도식(서비스별 ERD, 시스템 구조, 결제·환불·운영 재처리 시퀀스, 포트·볼륨·기동 의존성)은 [설계 산출물](Docs/artifacts/README.md)에 SVG와 Mermaid 원본으로 있습니다.
+
 ### API와 결제·알림 경로
 
 ```mermaid
