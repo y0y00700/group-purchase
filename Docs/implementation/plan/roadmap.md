@@ -65,7 +65,7 @@
 | 18 | [운영 복구 API](018-operational-recovery-api.md#execution-summary) | 미완료·보류 조회, 재처리·재개·근거 있는 종결, 요청 영속화·실행권·복구 회차·운영 권한과 이력. 중단·재할당·중복 조작·이전 실행자의 늦은 반영 검증. A/B/C 로컬 구현·핵심 6개 사용자 작성·리뷰/관련 재검증 완료 |
 | 19 | [관측 환경 완성](019-observability-environment.md#execution-summary) | Prometheus·Grafana, 업무 지표·대시보드와 Alertmanager·로컬 수신기. Kafka 장애 중 운영 알림과 미완료·적체 관측 확인. A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료 |
 | 20 | [전체 흐름·장애·부하 검증](020-full-system-verification.md#execution-summary) | 로컬 구현·검증 완료. 전용 전체 Compose·통합 원장 대사·정상/경합·권한, B1~B12 장애·복구·운영 처리·전체 down/up, k6 분산/집중 2/5/10RPS 6셀, Outbox drain continuation과 같은 조건 6셀·B1/B5/B9 재검증의 [실제 결과](../020-full-system-verification.md#final-evaluation). 회차 개시 504는 한계로 문서화. 직접 작성 제외 |
-| 21 | [CI 확장·재현 문서·최종 도식](021-ci-and-reproducibility.md#execution-summary) | 구현 중: A(CI) 로컬 완료([결과](../021-ci-and-reproducibility.md#session-a)), B·C 남음. 기존 6개 CI·수동 전체 통합 검증·실제 증거 수집, 최초 실행/검증 안내, ERD·구조·인프라 도식. 외부 이미지 게시·서버 자동 배포는 별도 범위 |
+| 21 | [CI 확장·재현 문서·최종 도식](021-ci-and-reproducibility.md#execution-summary) | 구현 중: A(CI)·B(재현 문서) 로컬 완료([A](../021-ci-and-reproducibility.md#session-a), [B](../021-ci-and-reproducibility.md#session-b)), C 남음. 기존 6개 CI·수동 전체 통합 검증·실제 증거 수집, [실행·재현 안내](../../runbook.md)·[CI 안내](../../ci.md), ERD·구조·인프라 도식. 외부 이미지 게시·서버 자동 배포는 별도 범위 |
 | 22 | [구매자·판매자 화면](022-frontend.md#execution-summary) | 진행 합의(2026-12-06, 021 이후 착수, 직접 작성 제외). React+Vite SPA, 같은 출처 nginx 프록시, 구매자·판매자 핵심 흐름과 CSRF·멱등성·결제 결과 조회. 운영 화면·회원가입 제외. [기술 선택](../../decisions/frontend-stack.md) |
 
 로그·헬스·기본 지표와 해당 기능의 테스트는 앞 단계부터 포함한다. 19~20단계는 이를 전체 환경과 업무 흐름으로 연결하는 작업이다. 관측한 문제가 있으면 원인·대안·트레이드오프·변경·같은 조건의 재검증을 기록한다.
@@ -78,7 +78,7 @@
 
 ## 다음 구현 대상
 
-001~020 로컬 구현·관련 검증을 완료했다. [019 실제 결과](../019-observability-environment.md#final-results)와 [020 완료 평가](../020-full-system-verification.md#final-evaluation)는 새 검증·재사용·미검증을 구분한다. 020 PR #21 병합을 2026-12-04 확인했고 최신 PR/CI는 [인계](../../handoff.md)를 따른다. [021 상세 계획](021-ci-and-reproducibility.md#execution-summary)의 A(CI)를 로컬 구현·검증했다([021 결과](../021-ci-and-reproducibility.md#session-a)). 남은 순서는 B(재현 문서) → C(도식·최종 대조)다.
+001~020 로컬 구현·관련 검증을 완료했다. [019 실제 결과](../019-observability-environment.md#final-results)와 [020 완료 평가](../020-full-system-verification.md#final-evaluation)는 새 검증·재사용·미검증을 구분한다. 020 PR #21 병합을 2026-12-04 확인했고 최신 PR/CI는 [인계](../../handoff.md)를 따른다. [021 상세 계획](021-ci-and-reproducibility.md#execution-summary)의 A(CI)·B(재현 문서)를 로컬 구현·검증했다([A](../021-ci-and-reproducibility.md#session-a), [B](../021-ci-and-reproducibility.md#session-b)). 남은 순서는 C(도식·최종 대조) → [022 화면](022-frontend.md#execution-summary)이다.
 
 <a id="mvp-status"></a>
 

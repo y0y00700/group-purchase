@@ -160,6 +160,8 @@ Get-Content ".tmp/020/$verificationRun/negative-contracts.json" -Raw | ConvertFr
 
 기능 전체는 회원 JVM 준비와 제품 기본 poll을 포함해 수분 이상 걸린다. 이미지 최초 빌드는 캐시/네트워크에 좌우되고, 최종 drain만 최대 15분이다. CLI는 단계마다 결과를 기다리는 동기 명령이며 별도 부하를 발생시키지 않는다. 위 조합의 기본 명령은 AI가 PowerShell에서 실제 실행했다. 사용자별 새 run 이름·새 PC, 직접 `Invoke-*` 입력·IntelliJ 클릭은 별도 수동 절차다.
 
+<a id="stop-resume"></a>
+
 ## 종료·중단·재개
 
 ```powershell
