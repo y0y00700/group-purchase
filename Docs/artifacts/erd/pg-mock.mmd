@@ -1,0 +1,59 @@
+---
+title: pg_mock DB (별도 pg-mock-postgres 인스턴스) — 독립 PG 거래 원장
+---
+erDiagram
+    pg_scenario {
+        text merchant_id PK "local-merchant"
+        text kind PK "APPROVAL|REFUND"
+        uuid business_id PK
+        bigint processing_delay_ms "0~30000"
+        bigint first_response_delay_ms "0~10000"
+        text approval_decision "APPROVE|DECLINE"
+        int transient_failures "0~3"
+        uuid operation_id FK "복합 FK -> pg_operation"
+    }
+    pg_operation {
+        uuid operation_id PK
+        text merchant_id "UK(merchant,kind,idempotency_key)"
+        text kind "APPROVAL|REFUND, UK(merchant,kind,business_id)"
+        uuid business_id FK "복합 FK -> pg_scenario"
+        uuid payment_attempt_id "결제 서비스 논리 ID"
+        uuid approval_operation_id FK "환불이 가리키는 승인, 전액 환불 1건 부분 UK"
+        text approval_kind "REFUND일 때 APPROVAL"
+        bigint amount
+        text currency "KRW"
+        text idempotency_key
+        text status "PENDING|SUCCEEDED|DECLINED|RETRYABLE_FAILURE"
+        int attempt
+        int remaining_failures
+        bigint processing_delay_ms
+        bigint first_response_delay_ms
+        text approval_decision
+        timestamptz accepted_at
+        timestamptz ready_at
+        timestamptz completed_at "SUCCEEDED일 때만"
+        text failure_code
+    }
+    pg_ledger {
+        bigint sequence PK "identity"
+        uuid operation_id FK, UK
+        bigint amount
+        text kind "APPROVAL|REFUND"
+        timestamptz occurred_at
+    }
+    pg_execution_attempt {
+        bigint sequence PK "identity"
+        uuid operation_id FK "UK(operation,attempt)"
+        int attempt
+        timestamptz accepted_at
+        timestamptz ready_at
+        text result "PENDING|SUCCEEDED|DECLINED|RETRYABLE_FAILURE"
+        text failure_code
+        timestamptz finished_at
+    }
+
+    pg_scenario ||--o| pg_operation : "(merchant,kind,business_id)"
+    pg_operation |o--o| pg_scenario : "scenario.operation_id"
+    pg_operation |o--o| pg_operation : "환불 -> 승인"
+    pg_operation ||--o| pg_ledger : "확정 금액 1건"
+    pg_operation ||--o{ pg_execution_attempt : "실행 시도"

@@ -1,0 +1,42 @@
+---
+title: 독립 수신기의 SQLite 원장 2개 — 업무 알림 수신기(notification-ledger)·운영 알림 수신기(operations-alert-ledger)
+---
+erDiagram
+    deliveries {
+        TEXT notification_id PK "업무 알림 수신기 /data/receipts.sqlite"
+        TEXT channel PK "TEST_HTTP"
+        TEXT business UK
+        BLOB request
+        TEXT fingerprint
+        TEXT receipt
+        TEXT state "ACCEPTED|EXPIRED"
+        TEXT decided_at
+    }
+    receipts {
+        INTEGER id PK "운영 알림 수신기 /data/operations-alerts.sqlite"
+        REAL received_at
+        TEXT status
+        TEXT payload "Alertmanager 웹훅 원문"
+    }
+    receipt_alerts {
+        INTEGER receipt_id FK "PK 없음"
+        TEXT fingerprint
+        TEXT starts_at
+        TEXT status
+        TEXT ends_at
+        TEXT labels
+        TEXT annotations
+    }
+    alerts {
+        TEXT fingerprint PK
+        TEXT starts_at PK
+        TEXT status
+        TEXT ends_at
+        TEXT labels
+        TEXT annotations
+        REAL first_received_at
+        REAL last_received_at
+        INTEGER receipt_count
+    }
+
+    receipts ||--o{ receipt_alerts : "웹훅 1건의 경보들"

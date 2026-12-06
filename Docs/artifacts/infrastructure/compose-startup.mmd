@@ -1,0 +1,23 @@
+---
+title: Compose 기동 의존성 — depends_on condition (화살표는 "먼저 준비돼야 하는 대상"을 가리킴)
+---
+flowchart RL
+    CFG["config-server"]
+    EUR["eureka-server"]
+    PG[("postgres")]
+    PGM[("pg-mock-postgres")]
+    KAF[("kafka")]
+    GW["api-gateway"]
+    APPS["member · group-purchase<br/>payment · notification 서비스"]
+    PMK["pg-mock"]
+    KI["kafka-init"]
+    IND["독립 기동 (depends_on 없음)<br/>notification-mock · prometheus · alertmanager<br/>grafana · operations-alert-receiver"]
+
+    EUR -->|healthy| CFG
+    GW -->|healthy| CFG
+    GW -->|healthy| EUR
+    APPS -->|healthy| PG
+    APPS -->|healthy| CFG
+    APPS -->|healthy| EUR
+    PMK -->|healthy| PGM
+    KI -->|healthy| KAF

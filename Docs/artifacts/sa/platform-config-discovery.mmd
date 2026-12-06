@@ -1,0 +1,17 @@
+---
+title: 시스템 구조 ② 설정·서비스 발견 — 시작 시 의존과 실행 중 사용 구분
+---
+flowchart LR
+    REPO[/"config-repo/<br/>(읽기 전용 bind)"/]
+    CFG["config-server :8888"]
+    EUR["eureka-server :8761"]
+    GW["api-gateway"]
+    APPS["member · group-purchase<br/>payment · notification"]
+    PGM["pg-mock<br/>(Config · Eureka 미사용, 자체 설정)"]
+
+    REPO --> CFG
+    EUR -->|"시작 시 configserver: import (필수)"| CFG
+    GW -->|"시작 시 configserver: import (필수)"| CFG
+    APPS -->|"시작 시 configserver: import (필수)"| CFG
+    APPS -->|"등록 (register-with-eureka: true)"| EUR
+    GW -->|"레지스트리 조회만 · lb:// 라우팅<br/>(register-with-eureka: false)"| EUR

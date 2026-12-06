@@ -1,0 +1,35 @@
+---
+title: 대표 흐름 ③ 보류 원본의 운영 재처리 → DB commit → offset (실패 원본을 건너뛰는 경로 없음)
+---
+sequenceDiagram
+    autonumber
+    participant K as Kafka
+    participant C as 소비 서비스 poll 스레드
+    participant D as 소유 DB
+    actor O as 운영자
+    participant G as api-gateway
+    participant A as 소유 서비스 운영 API
+
+    K->>C: offset N 레코드
+    C->>D: 처리 실패 · 원본 바이트(inbox_failures) · 파티션 HALTED 저장
+    Note over C,K: N을 commit하지 않고 해당 파티션만 멈춤, 다른 파티션은 계속
+    O->>G: GET /api/operations/{service}/failures/{id} (OPERATOR)
+    G->>A: 권한 확인 후 원본·상태 조회
+    O->>G: POST /api/operations/{service}/requests<br/>GP_SESSION · X-CSRF-TOKEN · Idempotency-Key · 대상/근거
+    G->>G: member 내부 인증 · OPERATOR · CSRF 확인
+    G->>A: 대상 서비스 전용 credential · 신원
+    A->>D: 멱등 · 대상 버전 확인, 요청 · 첫 회차 · 감사 COMMIT
+    alt 버전 충돌 / DB 접수 불가
+        A-->>O: 409 또는 503 (부분 접수 없음)
+    else 접수
+        A-->>O: 202 · Location
+        C->>D: 현재 할당 · 실행권 확인, 파티션 RECOVERING
+        C->>D: 저장한 원본 재처리(업무 멱등 반영) 또는 별도 종결 + DB_APPLIED COMMIT
+        C->>K: committed offset 대조, 필요할 때만 N+1 commit 후 재확인
+        C->>D: OFFSET_CONFIRMED
+        C->>K: 현재 할당에서 seek · resume
+        C->>D: 파티션 ACTIVE · COMPLETED · 감사 COMMIT
+        O->>G: GET Location
+        G->>A: 권한 재확인 조회
+        A-->>O: 운영 진행 단계와 업무 결과 구분해 응답
+    end

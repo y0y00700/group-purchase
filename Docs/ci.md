@@ -2,7 +2,7 @@
 
 기준 2026-12-06 KST · [CI 정의](../.github/workflows/ci.yml) · 설계와 변경 근거는 [021 계획](implementation/plan/021-ci-and-reproducibility.md#ci-design)과 [021 결과](implementation/021-ci-and-reproducibility.md#session-a)가 소유한다.
 
-이 문서는 GitHub Actions의 각 job이 무엇을 검사하는지, 실패했을 때 어디를 보는지, 로컬에서 어떤 명령으로 같은 검사를 재현하는지 안내한다. 최초 기동·업무 재현 절차는 [실행·재현 안내](runbook.md)를 따른다.
+이 문서는 GitHub Actions의 각 job이 무엇을 검사하는지, 실패했을 때 어디를 보는지, 로컬에서 어떤 명령으로 같은 검사를 재현하는지 안내한다. 최초 기동·업무 재현 절차는 [실행·재현 안내](runbook.md)를 따른다. 각 job이 띄우는 Compose 구성과 검사 대상 흐름의 그림은 [로컬 Compose 인프라](artifacts/infrastructure/local-compose.md), [시스템 구조](artifacts/sa/system-architecture.md), [대표 요청·복구 시퀀스](artifacts/sa/request-and-recovery-flows.md)에 있다.
 
 <a id="triggers"></a>
 

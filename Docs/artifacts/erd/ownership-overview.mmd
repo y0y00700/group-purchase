@@ -1,0 +1,23 @@
+---
+title: 데이터 소유권 개요 — 저장소 경계와 서비스 간 논리 ID 참조(점선, 실제 FK 아님)
+---
+flowchart LR
+    subgraph PGMAIN["업무 PostgreSQL 인스턴스 (postgres, 볼륨 postgres-data)"]
+        direction TB
+        MDB[("member DB<br/>members · member_roles<br/>SPRING_SESSION")]
+        GDB[("group_purchase DB<br/>group_purchases · purchase_rounds<br/>participations · saga_*<br/>Outbox · Inbox · 운영")]
+        PDB[("payment DB<br/>payment_attempts · refunds<br/>payment_operations<br/>Outbox · Inbox · 운영")]
+        NDB[("notification DB<br/>notifications · deliveries<br/>Inbox · 운영 (Outbox 없음)")]
+    end
+    subgraph PGMOCKI["PG 전용 PostgreSQL 인스턴스 (pg-mock-postgres)"]
+        PGDB[("pg_mock DB (볼륨 pg-mock-postgres-data)<br/>pg_scenario · pg_operation<br/>pg_ledger · pg_execution_attempt")]
+    end
+    NSQL[("업무 알림 수신기 SQLite<br/>deliveries<br/>(볼륨 notification-ledger)")]
+    OSQL[("운영 알림 수신기 SQLite<br/>receipts · receipt_alerts · alerts<br/>(볼륨 operations-alert-ledger)")]
+
+    GDB -. "seller_id · buyer_id · actor_id → member_id" .-> MDB
+    PDB -. "payment_attempt_id = saga_payment_attempts.id" .-> GDB
+    PDB -. "pg_operation_id · pg_key" .-> PGDB
+    GDB -. "pg_operation_id (결과 메시지로 전달)" .-> PGDB
+    NDB -. "group_purchase · round · participation · buyer ID" .-> GDB
+    NSQL -. "notification_id" .-> NDB

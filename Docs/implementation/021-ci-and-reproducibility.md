@@ -1,6 +1,6 @@
 # 021. CI 확장·재현 문서·최종 도식 결과
 
-2026-12-06 KST · **세션 A(CI)·B(재현 문서) 로컬 구현·검증 완료.** A는 수정 head `21d33c8`의 PR CI 6개 job 성공과 원격 artifact 6개 해시 대조까지 확인([원격 확인](#session-a-remote)), B는 문서 명령으로 일반 기동을 새로 대조했다([B 결과](#session-b)). C(도식·최종 대조)는 미착수. 범위·선택·완료 기준은 [021 계획](plan/021-ci-and-reproducibility.md#execution-summary)이 소유한다. 이 문서는 세션별 실제 변경·검증 근거를 누적한다.
+2026-12-06 KST · **021 로컬 구현·검증 완료(A·B·C, 21/21).** A는 수정 head `21d33c8`의 PR CI 6개 job 성공과 원격 artifact 6개 해시 대조까지 확인([원격 확인](#session-a-remote)), B는 문서 명령으로 일반 기동을 새로 대조했다([B 결과](#session-b)), C는 실제 migration·라우트·Compose와 대조한 도식 16개를 만들었다([C 결과](#session-c), [최종 평가](#final-evaluation)). 범위·선택·완료 기준은 [021 계획](plan/021-ci-and-reproducibility.md#execution-summary)이 소유한다. 이 문서는 세션별 실제 변경·검증 근거를 누적한다.
 
 <a id="session-a"></a>
 
@@ -268,3 +268,118 @@ PR #23이 이미 README의 구성도·일반 기동·결제 흐름 재현을 최
 
 - **C / 도식·최종 대조:** 계획의 [C 절](plan/021-ci-and-reproducibility.md#diagrams). 실제 migration·라우트·Compose와 대조해 ERD·구조·대표 시퀀스·인프라 도식을 만들고, 완료 기준 전체를 평가한다. runbook·CI 안내·README에서 도식으로 가는 링크를 C에서 추가한다.
 - runbook의 업무 재현 절차는 A run을 근거로 한다. C에서 제품 코드가 바뀌지 않으면 다시 실행할 필요가 없다.
+
+<a id="session-c"></a>
+
+## 세션 C — 실제 구현 기준 도식·최종 대조
+
+2026-12-06 KST · **로컬 구현·검증 완료.** 범위는 [계획 C 절](plan/021-ci-and-reproducibility.md#diagrams)이다.
+
+### 착수 기준
+
+| 항목 | 착수 때 확인한 값 (2026-12-06 KST) |
+|---|---|
+| 최신 main | `12de561`([PR #24](https://github.com/y0y00700/group-purchase/pull/24) 병합). [CI 47661064104](https://github.com/y0y00700/group-purchase/actions/runs/47661064104)는 조회 당시 진행 중 |
+| 021 B PR | [#25](https://github.com/y0y00700/group-purchase/pull/25) 열림(병합 전), head `eae36ca`. [CI 47661293293](https://github.com/y0y00700/group-purchase/actions/runs/47661293293)은 조회 당시 6개 job 진행 중, 수동 통합 job은 skipped |
+| 구현 브랜치 | #25가 병합 전이므로 그 head `eae36ca` 위에 `docs/ci-reproducibility-c`를 만들었다. #25 병합 후 main 기준 차이는 이 세션 변경뿐이다 |
+
+### 실제 변경
+
+| 파일 | 변경 |
+|---|---|
+| 신규 [데이터 모델](../artifacts/erd/data-model.md) + `erd/*.mmd`·`*.svg` 8쌍 | 소유권 개요(저장소 경계·논리 ID 참조), member·group_purchase·payment·notification·공통 Inbox/운영·pg_mock·SQLite 수신기 물리 ERD. 소유 DB별 테이블 목록, FK와 논리 참조 구분, Flyway 이력 제외 명시 |
+| 신규 [시스템 구조](../artifacts/sa/system-architecture.md) + `sa/` 3쌍 | 업무 실행 경로(호출 방향·프로토콜·인증), 설정·서비스 발견(시작 시 의존), 관측·운영 알림(직접 scrape·독립 수신기) |
+| 신규 [요청·복구 시퀀스](../artifacts/sa/request-and-recovery-flows.md) + `sa/` 3쌍 | 세션/CSRF 포함 결제→PG→결과→알림, 취소→늦은 승인→전액 환불, 보류 원본 운영 재처리→DB commit→offset |
+| 신규 [로컬 Compose](../artifacts/infrastructure/local-compose.md) + `infrastructure/` 2쌍 | 호스트(일반/020)↔컨테이너 포트, 기본 네트워크, 볼륨 8개, secret·설정 마운트, 기동 의존성 |
+| [산출물 안내](../artifacts/README.md) | "작성 대기"를 도식 목록·재생성 방법(도구 버전·설정·명령)으로 교체 |
+| [루트 README](../../README.md) · [runbook](../runbook.md) · [CI 안내](../ci.md) | 도식으로 가는 링크 추가 |
+| 계획 · 이 문서 · [구현 목록](README.md) · [로드맵](plan/roadmap.md) · [문서 안내](../README.md) · [인계](../handoff.md) | 021 완료 상태로 갱신, 다음 작업 022 |
+
+제품 코드·Compose·설정·workflow는 바꾸지 않았다.
+
+<a id="session-c-cross-check"></a>
+
+### 소스 대조
+
+| 도식 | 대조한 소스 | 확인한 사실(도식에 반영) |
+|---|---|---|
+| ERD | 서비스별 `db/migration/V*.sql` 23개, PG `V1__pg_ledger.sql`, 두 `receiver.py`의 `CREATE TABLE`, DB 초기화 스크립트 | 공동구매·결제·알림의 Inbox migration은 줄바꿈 외 동일, 운영 migration은 `recovery_version` 트리거 대상 테이블만 다름(diff 확인). 알림 DB에는 Outbox 없음. DB 간 FK 없음. `outbox_messages`는 업무 테이블을 FK로 참조하지 않고 `saga_notifications`가 Outbox를 FK로 참조 |
+| 시스템 구조 | [Gateway 라우트](../../config-repo/api-gateway.yml), `AuthRouteFilter`·`MemberAuthClient`, 각 앱 `application.yml`의 `configserver:` import, `register-with-eureka`, `InboxConfiguration`(DLT 토픽)·`InboxSettings`(소비 그룹) | 결제 접수 라우트의 대상은 공동구매 서비스, 결제·알림은 운영 API만 공개. Gateway는 Eureka에 등록하지 않고 조회만. pg-mock은 Config·Eureka 미사용 |
+| 시퀀스 | `JdbcSaga`(취소·환불 상태 전이), Inbox 상태 CHECK, 운영 API 매핑 | 취소 시 신청 참여는 `CANCELLED`, 늦은 승인 뒤 `REFUND_PENDING`→실제 결과로 `REFUNDED`. 파티션 `RECOVERING`, 운영 `phase` 5단계 |
+| 인프라 | [compose.yml](../../compose.yml), [compose-020.yml](../../infrastructure/verification/compose-020.yml), prometheus·alertmanager 설정 | 서비스 17개(일회성 1), 네트워크 정의 없음(기본 1개), 볼륨 8개, `depends_on`은 모두 `service_healthy`, Gateway 관리 9000은 020에서만 20900으로 공개, scrape 대상 11개 |
+
+기존 문서와 구현이 어긋난 곳은 이번 대조 범위(README 요약 그림·runbook 포트 표)에서 찾지 못했다.
+
+### 검증 — 새로 실행한 것
+
+환경: Windows 11, Node.js 26.12.1, `@mermaid-js/mermaid-cli` 12.2.0(로컬 Microsoft Edge로 렌더), Python 3.13.15.
+
+| 검증 | 결과 |
+|---|---|
+| `.mmd` 16개 → SVG 생성 | 16개 모두 오류 없이 생성. 최종 생성은 모든 `.mmd` 수정 뒤 한 번에 실행했고 SVG 16개가 모두 대응 `.mmd`보다 새 파일임을 확인 |
+| SVG 전수 열람 | 생성한 SVG를 Edge headless에서 원래 크기 `<img>`로 열어 캡처하고 16장을 모두 확인. 한글·화살표·관계 표기·라벨 잘림 없음 |
+| 라벨 출력 방식 | 처음 생성본은 ER·flowchart 라벨이 HTML `foreignObject`였다. 전역 `htmlLabels:false`로 다시 생성해 16개 모두 `foreignObject` 0개(SVG `<text>`)로 바꾸고 다시 열람 |
+| 링크·앵커 | README·runbook·CI 안내·산출물 문서 5개의 상대 링크 200개, 오류 0. 검사기는 일부러 넣은 없는 파일·없는 앵커 2건을 오류로 잡는 것을 먼저 확인했다. 최종 상태 문서(계획·결과·목록·로드맵·문서 안내·인계·학습 문서 포함 15개) 갱신 뒤 다시 실행: 링크 505개, 오류 0 |
+
+### 검증 — 재사용·미검증
+
+| 항목 | 상태 |
+|---|---|
+| 020 업무 재현·Java 테스트·CI | **새로 실행하지 않았다.** 제품 코드·Compose·workflow 변경이 없다. 업무 재현은 A run과 B 재판정을 근거로 유지 |
+| GitHub 웹에서 SVG 표시 | 미확인(push 전). 로컬 Edge 열람만 확인 |
+| 다른 OS·글꼴에서 SVG 표시 | 미확인. 글자 폭은 생성 PC 글꼴 기준이라 다른 글꼴에서는 긴 라벨이 상자 밖으로 조금 나갈 수 있다([재생성 안내](../artifacts/README.md#regenerate)) |
+| 원격 수동 `system-verification` | 여전히 미검증 |
+
+### 발견
+
+1. **한 장짜리 전체 구조도는 읽을 수 없었다.** 20여 개 노드·40여 개 화살표를 한 그림에 넣은 첫 생성본은 4,500px 폭에서도 선이 엉켰다. 업무 실행·설정/발견·관측의 세 장으로 나눴다.
+2. **mermaid-cli 기본 출력은 HTML 라벨이다.** `flowchart.htmlLabels:false`만으로는 ER 라벨이 여전히 `foreignObject`였고 전역 `htmlLabels:false`가 필요했다. 재생성 안내의 설정에 반영했다.
+
+<a id="session-c-user-test"></a>
+
+### 사용자 직접 테스트
+
+준비: 브라우저(Edge·Chrome 등). 작업 디렉터리는 저장소 루트. 서비스 기동은 필요 없다.
+
+1. 목록 열기 — PowerShell에서 `Start-Process .\Docs\artifacts\README.md`로 열거나, IntelliJ·GitHub에서 [산출물 안내](../artifacts/README.md)를 연다. 기대: ERD·시스템 구조·대표 시퀀스·인프라 4개 행과 SVG 16개 링크.
+2. SVG를 브라우저로 열기 — `Get-ChildItem .\Docs\artifacts -Recurse -Filter *.svg | ForEach-Object { Start-Process msedge $_.FullName }`(Chrome이면 `chrome`). 기대: 탭 16개, 한글 라벨·화살표가 잘리지 않음. 큰 ERD는 확대(Ctrl + 휠)해 컬럼을 읽는다.
+3. 소스와 대조(예시 3건)
+   - `Select-String -Path .\services\notification-service\src\main\resources\db\migration\*.sql -Pattern outbox` → 결과 없음. 기대: [notification ERD](../artifacts/erd/notification.svg)에 Outbox 없음과 일치.
+   - `Select-String -Path .\config-repo\api-gateway.yml -Pattern 'id: payment-request' -Context 0,1` → 기대: 다음 줄이 `uri: lb://group-purchase`(결제 접수도 공동구매 서비스가 받음, [시스템 구조](../artifacts/sa/system-architecture.md#runtime)와 일치).
+   - `docker compose config --volumes` → 8줄. 기대: [인프라 문서](../artifacts/infrastructure/local-compose.md#volumes)의 볼륨 8개와 같은 이름.
+4. 다시 그리기(선택) — [재생성 안내](../artifacts/README.md#regenerate)대로 임시 폴더에 mermaid-cli를 설치하고 `.mmd` 하나를 `-o` 임시 경로로 생성해 저장소의 SVG와 같은 그림인지 연다. 실패 예: Edge 경로가 다르면 `Failed to launch the browser process` → `pp.json`의 `executablePath`를 설치 경로로 바꾼다.
+
+종료·복구: 브라우저 탭만 닫으면 된다. 저장소 파일·컨테이너·볼륨을 바꾸지 않는다. 4번에서 실수로 저장소 SVG를 덮어썼다면 `git checkout -- Docs/artifacts`로 되돌린다.
+
+실제 실행 여부: 3번의 세 명령은 이번 세션에서 실행해 기대와 같았다(Outbox 일치 0건, `uri: lb://group-purchase`, 볼륨 8개). 2번의 SVG 열람은 같은 Edge로 headless 캡처해 16장을 확인했고, `Start-Process`로 탭을 여는 명령 자체는 실행하지 않았다. 1번과 4번(다른 PC에서의 설치)은 실행하지 않았다. 4번 명령은 이번에 쓴 생성 설정과 같다.
+
+### HTTP 흐름과 학습 문서
+
+외부 HTTP 처리·인증 경계를 바꾸지 않았다. 대신 이번 산출물 자체가 대표 요청 시퀀스 3개를 포함한다([요청·복구 시퀀스](../artifacts/sa/request-and-recovery-flows.md)). 학습 문서는 로컬 [CI 증거 수집과 재현 문서](../explanations/ci-and-reproducibility.md)(Git 제외)에 도식의 역할·대조 방법을 추가했다.
+
+<a id="final-evaluation"></a>
+
+## 021 최종 평가
+
+| 완료 기준 | 판정 · 근거 |
+|---|---|
+| 기존 6개 CI의 책임·명령·실패 진단·산출물과 실제 workflow 일치 | 충족 — [A job별 계약](#job별-검사증거-계약), [CI 안내](../ci.md) |
+| 수동 none/functional/recovery 분기의 로컬 대응 검증 | 충족 — [A](#session-a) 새 run 2개 PASS. 원격 수동 실행은 미검증 |
+| 증거 staging·목록/해시·누락 실패·민감정보 제외 | 충족 — A 로컬 확인, PR #22 원격 artifact 6개 해시 일치([원격 확인](#session-a-remote)) |
+| README·runbook·CI 안내의 최신 구성 설명 | 충족 — [B](#session-b) 일반 기동 새 실행 대조 |
+| 필수 재현 자료가 Git 추적 파일 | 충족 — B. C 도식도 Git 추적 `Docs/artifacts/` |
+| ERD·구조·시퀀스·인프라 원본/출력과 구현 일치 | 충족 — 위 [소스 대조](#session-c-cross-check) |
+| 모든 SVG 열람·링크/앵커·원본/출력 연결 점검 | 충족 — 16개 열람, 링크 오류 0 |
+| 결과·직접 테스트·한계·학습 문서·인계 갱신 | 충족 — 이 문서 각 세션 절, 로컬 학습 문서, [인계](../handoff.md) |
+
+**021 로컬 구현·검증 완료(21/21).** 원격 상태는 확인 시점·SHA를 붙여 따로 적는다: PR #22 head `21d33c8` CI 성공(확인), PR #25·C 브랜치 CI는 이 세션에서 완료를 확인하지 않았다. 수동 Actions `system-verification`과 Ruleset 적용은 미확인이다. 외부 배포·실서비스 운영 완료를 뜻하지 않는다.
+
+남은 한계(제품 범위): 대규모 회차 개시의 Gateway 5초/504([합의 한계](020-full-system-verification.md#finding-round-open-504)), 단일 호스트·단일 Kafka·PG/알림 대역.
+
+<a id="session-c-handoff"></a>
+
+### 다음 작업
+
+- **022 구매자·판매자 화면:** [022 계획 실행 요약](plan/022-frontend.md#execution-summary)과 [기술 선택](../decisions/frontend-stack.md)을 읽고 새 구현 채팅에서 착수한다. 착수 때 #25·이번 C 브랜치의 병합 여부와 main/head CI를 먼저 확인한다.
+
+[021 계획](plan/021-ci-and-reproducibility.md) · [구현 목록](README.md) · [짧은 인계](../handoff.md)

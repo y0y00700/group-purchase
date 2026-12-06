@@ -9,6 +9,8 @@
 | [1. 일반 기동](#general) | 모든 서비스를 띄우고 Gateway·관측 화면을 확인 | 첫 빌드 수 분 + 기동 2~4분 |
 | [2. 업무 전체 재현](#system-run) | 새 전용 환경에서 결제·환불·알림·장애 복구를 실제로 실행하고 원장 대사 | functional 약 10분, recovery 약 30분 |
 
+구성 그림은 [설계 산출물](artifacts/README.md)에 있다: [로컬 Compose 구성·포트·볼륨·기동 의존성](artifacts/infrastructure/local-compose.md), [시스템 구조](artifacts/sa/system-architecture.md), [대표 요청·복구 시퀀스](artifacts/sa/request-and-recovery-flows.md), [데이터 모델](artifacts/erd/data-model.md).
+
 <a id="prerequisites"></a>
 
 ## 준비
@@ -44,7 +46,7 @@ Docker Desktop에 메모리를 넉넉히 준다. 이 문서의 실측 환경은 
 | PG Mock · 업무 알림 수신기 | 8082 · 8085 | 20082 · 20085 |
 | Prometheus · Alertmanager · Grafana · 운영 알림 수신기 | 9090 · 9093 · 3000 · 8090 | 20990 · 20993 · 20300 · 20090 |
 
-일반 기동의 일부 포트는 환경변수로 바꿀 수 있다(예: `$env:POSTGRES_PORT`, `$env:GRAFANA_PORT`). 변수 이름은 [Compose 정의](../compose.yml)의 `${...:-기본값}`을 본다. 020 포트는 [전용 overlay](../infrastructure/verification/compose-020.yml)에 고정돼 있다.
+일반 기동의 일부 포트는 환경변수로 바꿀 수 있다(예: `$env:POSTGRES_PORT`, `$env:GRAFANA_PORT`). 변수 이름은 [Compose 정의](../compose.yml)의 `${...:-기본값}`을 본다. 020 포트는 [전용 overlay](../infrastructure/verification/compose-020.yml)에 고정돼 있다. 컨테이너 포트와의 대응·볼륨·secret 마운트는 [인프라 도식](artifacts/infrastructure/local-compose.md#ports)에 정리했다.
 
 <a id="general"></a>
 
