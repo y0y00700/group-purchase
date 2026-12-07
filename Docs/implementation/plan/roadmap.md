@@ -66,7 +66,7 @@
 | 19 | [관측 환경 완성](019-observability-environment.md#execution-summary) | Prometheus·Grafana, 업무 지표·대시보드와 Alertmanager·로컬 수신기. Kafka 장애 중 운영 알림과 미완료·적체 관측 확인. A/B/C·Java 5개 사용자 작성·수신기 위임 완성·묶음 리뷰/관련 재검증·임시 표식 정리 완료 |
 | 20 | [전체 흐름·장애·부하 검증](020-full-system-verification.md#execution-summary) | 로컬 구현·검증 완료. 전용 전체 Compose·통합 원장 대사·정상/경합·권한, B1~B12 장애·복구·운영 처리·전체 down/up, k6 분산/집중 2/5/10RPS 6셀, Outbox drain continuation과 같은 조건 6셀·B1/B5/B9 재검증의 [실제 결과](../020-full-system-verification.md#final-evaluation). 회차 개시 504는 한계로 문서화. 직접 작성 제외 |
 | 21 | [CI 확장·재현 문서·최종 도식](021-ci-and-reproducibility.md#execution-summary) | 로컬 구현·검증 완료(A·B·C, [최종 평가](../021-ci-and-reproducibility.md#final-evaluation)). 기존 6개 CI·수동 전체 통합 검증·실제 증거 수집, [실행·재현 안내](../../runbook.md)·[CI 안내](../../ci.md), [ERD·구조·시퀀스·인프라 도식](../../artifacts/README.md). 외부 이미지 게시·서버 자동 배포는 별도 범위 |
-| 22 | [구매자·판매자 화면](022-frontend.md#execution-summary) | 진행 합의(2026-12-06, 직접 작성 제외). 021 완료로 다음 착수 대상. React+Vite SPA, 같은 출처 nginx 프록시, 구매자·판매자 핵심 흐름과 CSRF·멱등성·결제 결과 조회. 운영 화면·회원가입 제외. [기술 선택](../../decisions/frontend-stack.md) |
+| 22 | [구매자·판매자 화면](022-frontend.md#execution-summary) | 구현 중(직접 작성 제외). [A·B 로컬 구현·검증 완료](../022-frontend.md#session-b), 다음은 C 판매자 흐름·E2E. React+Vite SPA, 같은 출처 nginx 프록시, 구매자·판매자 핵심 흐름과 CSRF·멱등성·결제 결과 조회. 운영 화면·회원가입 제외. [기술 선택](../../decisions/frontend-stack.md) |
 
 로그·헬스·기본 지표와 해당 기능의 테스트는 앞 단계부터 포함한다. 19~20단계는 이를 전체 환경과 업무 흐름으로 연결하는 작업이다. 관측한 문제가 있으면 원인·대안·트레이드오프·변경·같은 조건의 재검증을 기록한다.
 
@@ -98,7 +98,7 @@
 
 | 남은 단계 | 구현해야 할 결과 | 상대 규모 |
 |---|---|---|
-| [022 구매자·판매자 화면](022-frontend.md#execution-summary) | React+Vite SPA·같은 출처 프록시, 구매자·판매자 핵심 흐름. 설계 확정·미착수 | 추천 세션 3개(A 기반·B 구매자·C 판매자·E2E) |
+| [022 구매자·판매자 화면](022-frontend.md#execution-summary) | React+Vite SPA·같은 출처 프록시, 구매자·판매자 핵심 흐름. [A·B 로컬 구현·검증 완료](../022-frontend.md#session-b) | C 판매자·E2E·최종 정리 |
 
 016은 **정상 결제·성사 → 취소·환불·늦은 승인 → 회차 기한·재모집·최종 무산** 순으로 구현·검증했다. 결제 개시·안내 의뢰와 공통 기한 저장도 첫 묶음에서 연결한다. 017에서 실제 알림 전달·수신 원장·재시도·중복 방지 검증과 사용자 작성을 마쳤다. 016 전체를 정상 결제 한 번 성공한 것으로 완료 표시하지 않는다.
 

@@ -16,6 +16,7 @@ secrets/
 *.local.yaml
 # Tooling and generated diagnostics
 **/node_modules/
+/frontend/dist/
 .tmp/
 *.log
 __pycache__/
