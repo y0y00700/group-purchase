@@ -4,7 +4,8 @@
 
 | 구분 | 문서 | 상태 |
 |---|---|---|
-| 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~022 로컬 구현·관련 검증 완료 |
+| 전체 순서 | [구현 로드맵](plan/roadmap.md) | 001~023 로컬 구현·관련 검증 완료 |
+| 완료 구현 | [023 CI 경량화 계획](plan/023-ci-lightweight-review.md#execution-summary) · [결과·직접 테스트](023-ci-lightweight-review.md) | 경로 판정과 CI 분기 로컬 검증 완료. 023 원격 실행 확인 전 |
 | 완료 구현 | [022 구매자·판매자 화면 계획](plan/022-frontend.md#execution-summary) · [결과·직접 테스트](022-frontend.md#session-c) | A·B·C 로컬 구현·검증 완료. 판매자 게시부터 구매자 결제 승인까지 Playwright 통과. 직접 작성 제외 |
 | 완료 구현 | [021 CI 확장·재현 문서·최종 도식 계획](plan/021-ci-and-reproducibility.md#execution-summary) · [결과·직접 테스트·최종 평가](021-ci-and-reproducibility.md#final-evaluation) | **A(CI)·B(재현 문서)·C(도식) 로컬 구현·검증 완료(21/21).** [실행·재현 안내](../runbook.md)·[CI 안내](../ci.md)·[설계 산출물](../artifacts/README.md)(ERD·구조·시퀀스·인프라 SVG 16개). 원격 상태는 인계 참고 |
 | 완료 구현 | [020 전체 흐름·장애·부하 검증 계획](plan/020-full-system-verification.md#execution-summary) · [결과·직접 테스트·완료 평가](020-full-system-verification.md#final-evaluation) | **5개 세션 로컬 구현·검증 완료**(AI 활성 구현, 직접 작성 제외). A·B1~B12, k6 6셀 기준 측정, Outbox drain continuation과 같은 조건 6셀·B1/B5/B9 새 run 재검증. 회차 개시 504는 합의에 따라 한계로 문서화. push/PR·원격 CI는 [인계](../handoff.md) 참고 |
