@@ -17,6 +17,7 @@ secrets/
 # Tooling and generated diagnostics
 **/node_modules/
 /frontend/dist/
+/frontend/test-results/
 .tmp/
 *.log
 __pycache__/

@@ -1,6 +1,6 @@
 import { api } from '../auth/session';
 
-type PurchaseStatus = 'DRAFT' | 'RECRUITING' | 'PAYMENT_OPEN' | 'CHECKING_RESULTS' | 'CONFIRMED' | 'EXPIRED';
+export type PurchaseStatus = 'DRAFT' | 'RECRUITING' | 'PAYMENT_OPEN' | 'CHECKING_RESULTS' | 'CONFIRMED' | 'EXPIRED';
 
 export type PublicPurchase = {
   id: string;
@@ -37,7 +37,7 @@ const statusLabels: Record<PurchaseStatus, string> = {
   EXPIRED: '공동구매 종료',
 };
 
-export function purchaseStatus(purchase: PublicPurchase) {
+export function purchaseStatus(purchase: Pick<PublicPurchase, 'status' | 'recruitmentOpen'>) {
   return purchase.recruitmentOpen ? '모집 중' : statusLabels[purchase.status];
 }
 

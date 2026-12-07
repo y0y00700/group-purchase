@@ -14,7 +14,7 @@
 body { margin: 0; }
 a { color: var(--brand); text-underline-offset: .22em; }
 a:hover { text-decoration-thickness: 2px; }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 :focus-visible { outline: 3px solid #366f52; outline-offset: 4px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.85rem, 5vw, 3rem); line-height: 1.2; letter-spacing: -.045em; }
@@ -66,10 +66,13 @@ h2 { font-size: 1.2rem; line-height: 1.4; }
 .detail dd { margin: 0; }
 .description { white-space: pre-wrap; }
 .login { max-width: 26rem; margin-inline: auto; }
-.login form, .purchase-form { display: grid; width: 100%; gap: .6rem; }
+.login form, .purchase-form, .seller-form, .seller-form fieldset { display: grid; width: 100%; gap: .6rem; }
 .purchase-form { max-width: 16rem; }
-.login label, .purchase-form label { font-weight: 650; }
-.login input, .purchase-form input { min-width: 0; padding: .6rem .75rem; color: var(--ink); border: 1px solid #879588; background: #fff; border-radius: .55rem; }
+.seller-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.seller-form textarea { resize: vertical; }
+.seller-form .actions { margin-top: .65rem; }
+.login label, .purchase-form label, .seller-form label { font-weight: 650; }
+.login input, .purchase-form input, .seller-form input, .seller-form textarea { min-width: 0; padding: .6rem .75rem; color: var(--ink); border: 1px solid #879588; background: #fff; border-radius: .55rem; }
 .login form button { margin-top: .65rem; }
 .request-error { border-left: .25rem solid #9b442d; padding: .75rem 1rem; background: #f8eae4; color: #693122; overflow-wrap: anywhere; max-width: 100%; }
 .request-error .button { margin-top: .55rem; }

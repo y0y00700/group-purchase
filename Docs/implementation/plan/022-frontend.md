@@ -1,6 +1,6 @@
 # 022. 구매자·판매자 화면(Frontend) 계획
 
-작성일 2026-12-06 KST · 상태 **구현 중. [A](../022-frontend.md#session-a)·[B](../022-frontend.md#session-b) 로컬 구현·검증 완료, C 대기**.
+작성일 2026-12-06 KST · 상태 **로컬 구현·검증 완료. [A](../022-frontend.md#session-a)·[B](../022-frontend.md#session-b)·[C](../022-frontend.md#session-c)**.
 
 <a id="execution-summary"></a>
 
@@ -130,7 +130,7 @@ flowchart LR
 |---|---|
 | A / 기반 | `frontend/`(package.json·lockfile·vite/ts/eslint 설정·`src/` 앱 골격·API 클라이언트·인증·공개 목록/상세), `frontend/Dockerfile`, `frontend/nginx.conf`, `compose.yml`의 `web` 서비스와 `infrastructure/verification/compose-020.yml`의 `web` 포트 재지정, `.github/workflows/ci.yml`에 `frontend` job, 필요 시 `scripts/`의 데모 계정 준비 안내. `.gitignore`는 기존 `**/node_modules/` 유지, `frontend/dist/` 추가 |
 | B / 구매자 | 참여·내 참여·취소·결제 요청·결제 결과 화면, 결제 상태 조회·오류 해석 모듈 |
-| C / 판매자·정리 | 등록·수정·게시·내 목록/상세, Playwright E2E(로컬·선택 실행), README 실행 안내, 022 결과 문서·학습 문서·로드맵·인계 |
+| C / 판매자·정리 | 등록·수정·게시·내 목록/상세, Playwright E2E(로컬·선택 실행), README 실행 안내, CI의 프런트 검사 안내, 022 결과 문서·학습 문서·로드맵·인계 |
 | 완료 시 | 로컬 `Docs/explanations/frontend-spa.md`에 화면 구성·같은 출처 프록시·CSRF/멱등성 처리·결제 조회의 실제 적용 예시 |
 
 백엔드 Java 코드·Gateway 라우트·DB migration은 변경 예정이 없다. 구현 중 필요해지면(예: 목록 응답에 화면 필수 필드 부재) 근거와 대안을 먼저 알리고 해당 부분을 보류한다.
@@ -149,11 +149,11 @@ flowchart LR
 | E2E | Playwright로 판매자 등록→게시, 구매자 참여→결제 요청 1회 시나리오. CI에 넣지 않고 로컬 실행으로 기록 |
 | CI | 기존 6개 job 이름·동작 유지, `frontend` job 추가. push 후 완료 대기·반복 조회 없이 당시 상태만 안내 |
 
-- [ ] 화면 범위 표의 기능이 Compose `web`에서 데모 계정으로 동작한다.
-- [ ] 같은 출처 프록시로 동작하며 Gateway·회원 서비스 인증 설정을 바꾸지 않았다.
-- [ ] CSRF 재발급·1회 재시도, 멱등성 키 재사용, 401/403/409/504 표시를 확인했다.
-- [ ] 핵심 모듈 6개의 단위 테스트가 정상·주요 실패를 구분해 통과한다.
-- [ ] 결과 문서에 실제 변경·검증(새 실행/미검증 구분)·사용자 직접 테스트·로그인/결제 요청의 HTTP 요청 흐름 Mermaid를 기록하고 학습 문서·인계를 갱신했다.
+- [x] 화면 범위 표의 기능이 Compose `web`에서 데모 계정으로 동작한다.
+- [x] 같은 출처 프록시와 기존 Gateway·회원 인증 경계에서 동작한다.
+- [x] CSRF 재발급·1회 재시도, 멱등성 키 재사용, 401/403/409/504 표시를 확인했다.
+- [x] 핵심 모듈 6개의 단위 테스트가 정상·주요 실패를 구분해 통과한다.
+- [x] 결과 문서에 실제 변경·검증·사용자 직접 테스트·HTTP 요청 흐름을 기록하고 학습 문서·인계를 갱신했다.
 
 <a id="open-questions"></a>
 
@@ -168,8 +168,8 @@ flowchart LR
 
 <a id="next-session"></a>
 
-## 구현 채팅 인계 문구
+## 구현 결과와 인계
 
-> `group-purchase`의 `AGENTS.md`, `Docs/handoff.md`, 022 실행 요약과 B 결과를 읽고 022 C를 진행해줘. 최신 main/PR/head CI를 확인하고 로컬 A·B 변경을 보존해줘. 판매자 내 목록·상세와 등록·수정·게시, 로컬 Playwright E2E, 직접 테스트와 최종 문서까지 마쳐줘. 022는 사용자 직접 작성 제외야.
+실제 변경과 검증 근거는 [022 결과](../022-frontend.md#session-c)에, 커밋과 원격 검증 상태는 [짧은 인계](../../handoff.md)에 기록한다.
 
 [구현 목록](../README.md) · [전체 로드맵](roadmap.md) · [프론트엔드 기술 선택](../../decisions/frontend-stack.md) · [짧은 인계](../../handoff.md)

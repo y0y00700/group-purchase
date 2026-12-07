@@ -42,6 +42,10 @@ export function problemMessage(error: unknown): string {
     case 'BUYER_ROLE_REQUIRED': return '구매자 권한이 필요한 요청입니다.';
     case 'SELLER_ROLE_REQUIRED': return '판매자 권한이 필요한 요청입니다.';
     case 'IDEMPOTENCY_KEY_CONFLICT': return '이미 접수된 요청과 내용이 다릅니다. 현재 상태를 확인해 주세요.';
+    case 'GROUP_PURCHASE_DRAFT_VERSION_MISMATCH': return '다른 곳에서 초안이 수정되었습니다. 상세에서 최신 초안을 확인해 주세요.';
+    case 'GROUP_PURCHASE_NOT_READY': return '게시하려면 상품 정보와 판매 조건을 모두 입력해 주세요.';
+    case 'GROUP_PURCHASE_NOT_DRAFT': return '초안 상태에서만 수정하거나 게시할 수 있습니다.';
+    case 'GROUP_PURCHASE_DEADLINE_PASSED': return '최종 마감이 지났습니다. 마감을 수정한 뒤 게시해 주세요.';
     case 'RECRUITMENT_CLOSED': return '공동구매 모집이 종료되었습니다.';
     case 'RECRUITMENT_QUANTITY_EXCEEDED': return '신청 수량이 남은 모집 수량을 초과합니다.';
     case 'BUYER_PARTICIPATION_LIMIT_EXCEEDED': return '구매자별 참여 가능 수량을 초과했습니다.';

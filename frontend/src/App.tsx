@@ -5,6 +5,9 @@ import { useLogout, useMember } from './auth/session';
 import { ParticipationDetailPage, ParticipationListPage } from './participation/ParticipationPages';
 import { PaymentAttemptPage } from './payment/PaymentAttemptPage';
 import { PurchaseDetailPage, PurchaseList } from './purchase/PublicPages';
+import { SellerPurchaseForm } from './seller/SellerPurchaseForm';
+import { SellerPurchaseDetailPage, SellerPurchaseEditPage, SellerPurchaseListPage } from './seller/SellerPurchasePages';
+import { sellerPurchasesPath } from './seller/sellerApi';
 import { RequestError } from './status';
 
 const roleLabels = { BUYER: '구매자', SELLER: '판매자', OPERATOR: '운영자' };
@@ -32,6 +35,7 @@ function Layout() {
         <nav aria-label="계정">
           {member.data ? <>
             {member.data.roles.includes('BUYER') && <Link className="account-link" to="/me/participations">내 참여</Link>}
+            {member.data.roles.includes('SELLER') && <Link className="account-link" to={sellerPurchasesPath}>내 공동구매</Link>}
             <span className="role-label">{member.data.roles.map((role) => roleLabels[role]).join(' · ')}</span>
             <button className="button" onClick={() => void endSession()} disabled={logout.isPending}>
               {logout.isPending ? '로그아웃 중…' : '로그아웃'}
@@ -58,6 +62,12 @@ export function App() {
         <Route path="me/participations" element={<ParticipationListPage />} />
         <Route path="me/participations/:id" element={<ParticipationDetailPage />} />
         <Route path="me/payment-attempts/:id" element={<PaymentAttemptPage />} />
+      </Route>
+      <Route element={<RequireRole role="SELLER" />}>
+        <Route path="seller/group-purchases" element={<SellerPurchaseListPage />} />
+        <Route path="seller/group-purchases/new" element={<SellerPurchaseForm />} />
+        <Route path="seller/group-purchases/:id" element={<SellerPurchaseDetailPage />} />
+        <Route path="seller/group-purchases/:id/edit" element={<SellerPurchaseEditPage />} />
       </Route>
       <Route path="*" element={<section className="panel">
         <h1>페이지를 찾을 수 없습니다</h1>
