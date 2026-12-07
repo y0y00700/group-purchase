@@ -127,6 +127,6 @@ python scripts/check-system.py stop --run $run
 
 - **장애 복구** — 전체 통합 검증에서 장애 시나리오 12개를 실행하고, 복구 후 서비스 DB·PG 거래·알림 수신 기록을 대조했습니다. [통합 검증 결과](Docs/implementation/020-full-system-verification.md#final-evaluation)
 - **부하** — 로컬 단일 호스트에서 k6로 분산·집중 부하를 비교했습니다. 초당 10건의 결제를 접수할 때 Outbox가 밀린 메시지를 연속으로 발행하도록 개선해, 접수부터 최종 반영까지 걸린 시간의 p95를 약 490초에서 15~18초로 줄였습니다. 참여 5,760건인 회차에서는 개시 요청이 Gateway 제한 시간 5초를 넘어 504를 반환할 수 있습니다. [개선 전후 측정](Docs/implementation/020-full-system-verification.md#session-5) · [회차 개시 한계와 재요청 방법](Docs/implementation/020-full-system-verification.md#finding-round-open-504)
-- **CI** — GitHub Actions는 PR과 `main` push에서 빌드·테스트, Compose, 공동구매 Saga, 업무 알림, 운영 복구, 관측 환경을 6개 job으로 검사합니다. 수동 실행에서 `functional` 또는 `recovery`를 선택하면 통합 검증 job이 추가됩니다. 로컬 전체 빌드와 테스트는 `.\gradlew.bat build`로 실행합니다. [CI 안내](Docs/ci.md) · [CI 정의](.github/workflows/ci.yml) · [검증 기록](Docs/implementation/021-ci-and-reproducibility.md#session-a-remote)
+- **CI** — `main` 대상 PR에서는 변경 경로에 따라 프런트·백엔드·Compose 설정 검사를 실행하고 `PR checks`에 결과를 모읍니다. 필요한 통합 검증은 Actions에서 직접 선택합니다. 로컬 전체 빌드와 테스트는 `.\gradlew.bat build`로 실행합니다. [CI 안내](Docs/ci.md) · [CI 정의](.github/workflows/ci.yml)
 
 서비스별 소스는 [업무 서비스](services)와 [인프라](infrastructure)에 있습니다. 설계 결정은 [설계 문서](Docs/README.md), 단계별 구현 근거와 직접 실행 예시는 [구현 목록](Docs/implementation/README.md)에서 확인할 수 있습니다.

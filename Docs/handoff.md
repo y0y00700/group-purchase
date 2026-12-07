@@ -1,11 +1,11 @@
 # 공동구매 프로젝트 인계
 
-갱신일 2026-12-07 KST
+갱신일 2026-12-08 KST
 
-- **현재:** 001~022 로컬 구현·검증 완료. [022 C 판매자 결과·Playwright·직접 테스트](implementation/022-frontend.md#session-c) · [022 B 구매자 결과](implementation/022-frontend.md#session-b) · [021 최종 평가](implementation/021-ci-and-reproducibility.md#final-evaluation) · [021 설계 산출물](artifacts/README.md).
-- **다음 세션:** [022 PR](https://github.com/y0y00700/group-purchase/pulls?q=is%3Apr+head%3Afeat%2F022-frontend-a)의 최종 head와 Checks를 확인한다. CI 경량화 검토안은 로컬 `docs/023-ci-lightweight-review` 브랜치의 `Docs/implementation/plan/023-ci-lightweight-review.md`에 있다.
-- **Git:** `feat/022-frontend-a`에 A·B(`d547a6c`) 및 C 판매자 화면·로컬 Playwright·실행 문서를 정리했다. 원격 프런트 검사는 해당 022 PR의 Checks가 기준이다. [022 실행 요약](implementation/plan/022-frontend.md#execution-summary) · [CI 안내](ci.md#jobs)
-- **원격 기준 확인(2026-12-07 KST, 022 PR 준비):** [PR #27](https://github.com/y0y00700/group-purchase/pull/27) head의 자동 job 6개가 성공했고 `3005b80`에 병합됐다. 같은 SHA의 main [CI 47819452770](https://github.com/y0y00700/group-purchase/actions/runs/47819452770)도 성공했다. 이전 간헐 실패와 후속 결과는 [021 이력](implementation/021-ci-and-reproducibility.md)에 있다.
+- **현재:** 001~023 로컬 구현·검증 완료. 023은 경로 판정 함수의 직접 작성을 생략하고 활성 코드로 재검증했다. [023 실행 요약](implementation/plan/023-ci-lightweight-review.md#execution-summary) · [결과·직접 테스트](implementation/023-ci-lightweight-review.md#manual-tests)
+- **다음 작업:** 023 PR의 `PR checks`와 기본 검사 선택을 확인한다. 이후 문서·프런트·백엔드 전용 PR이 생기면 실제 job 선택과 소요 시간을 확인한다. [023 검증 기준](implementation/plan/023-ci-lightweight-review.md#검증과-완료-기준)
+- **Git:** 023 PR 브랜치는 [feat/023-ci-lightweight-review](https://github.com/y0y00700/group-purchase/tree/feat/023-ci-lightweight-review)다. PR #28이 병합된 `main`의 `3ff5b02`를 기준으로 제출한다.
+- **원격 마지막 확인(2026-12-08 KST, 023 제출 전):** [PR #28](https://github.com/y0y00700/group-purchase/pull/28/checks)은 병합됐다. head `661517e`의 [PR CI](https://github.com/y0y00700/group-purchase/actions/runs/47836829946)는 자동 job 7개가 성공했고 수동 job을 건너뛰었다. 병합 커밋 `3ff5b02`의 [main CI](https://github.com/y0y00700/group-purchase/actions/runs/47853159618)는 실행 중이었다. `main`에 적용되는 ruleset과 classic required check는 없었다.
 - **022 로컬 검증:** 최종 C 코드로 Vitest 19개와 Playwright 1개가 통과했다. 검증 범위에 관련된 변경·실패가 없으면 이 근거를 재사용한다. 테스트 컨테이너는 중지했고 볼륨은 보존했다. 실행 방법과 근거는 [C 결과](implementation/022-frontend.md#session-c)에 있다.
 - **로컬 020 run(모두 stop, 각 named volume 8개 보존):** 기존 `a-20261203`·`r5-20261204`, 021 A의 `ci-local-r-20261204`(recovery PASS)·`ci-local-f-20261204`(functional PASS). 같은 전용 포트를 공유하므로 한 번에 하나만 기동한다. 증거는 `.tmp/020/<run>/`, 021 수집 사본은 `.tmp/021/evidence/`에 있다.
 - 기존 run 재개는 `python scripts/check-system.py resume --run <run>`(bootstrap disabled)이다. 새 수동 suite는 항상 새 run 이름으로 `python scripts/ci-system-suite.py --suite functional|recovery --run <new>`를 실행한다.

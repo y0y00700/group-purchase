@@ -3,12 +3,16 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
+      integration_suite:
+        description: 'Run one isolated integration job'
+        type: choice
+        options: [none, compose, saga, notification, operations, observability]
+        default: none
+        required: true
       system_suite:
-        description: 'Extra manual job: none = default jobs only, functional = 020 A + stable reconciliation, recovery = A + B1/B5/B9 + final reconciliation'
+        description: '020 suite: functional = A + stable reconciliation, recovery = A + B1/B5/B9 + final reconciliation'
         type: choice
         options: [none, functional, recovery]
         default: none
@@ -18,8 +22,35 @@ permissions:
   contents: read
 
 jobs:
+  change-scope:
+    name: Changed paths and documentation whitespace
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.scope.outputs.frontend }}
+      backend: ${{ steps.scope.outputs.backend }}
+      compose: ${{ steps.scope.outputs.compose }}
+      reason: ${{ steps.scope.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select checks and validate docs-only diffs
+        id: scope
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci-change-scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"
+
   frontend:
     name: Frontend checks
+    needs: change-scope
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'none' && inputs.system_suite == 'none') ||
+      (needs.change-scope.result == 'success' && needs.change-scope.outputs.frontend == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -38,8 +69,67 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  compose-config:
+    name: Compose configuration
+    needs: change-scope
+    if: needs.change-scope.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate default, web and integration configurations
+        shell: bash
+        run: |
+          compose=(docker compose -p group-purchase-023-config -f compose.yml)
+          pg_mock=("${compose[@]}" -f infrastructure/pg-mock/compose-verification.yml)
+          notification=("${pg_mock[@]}" -f infrastructure/notification-mock/compose-verification.yml)
+
+          "${compose[@]}" config --quiet
+          "${compose[@]}" --profile web config --quiet
+          "${pg_mock[@]}" config --quiet
+          "${notification[@]}" config --quiet
+          "${notification[@]}" -f infrastructure/observability/compose-verification.yml config --quiet
+          "${compose[@]}" -f infrastructure/verification/compose-020.yml config --quiet
+
+  pr-checks:
+    name: PR checks
+    needs: [change-scope, frontend, build-test, compose-config]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require successful selected jobs
+        shell: bash
+        env:
+          SCOPE_RESULT: ${{ needs.change-scope.result }}
+          REASON: ${{ needs.change-scope.outputs.reason }}
+          FRONTEND_SELECTED: ${{ needs.change-scope.outputs.frontend }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          BACKEND_SELECTED: ${{ needs.change-scope.outputs.backend }}
+          BACKEND_RESULT: ${{ needs.build-test.result }}
+          COMPOSE_SELECTED: ${{ needs.change-scope.outputs.compose }}
+          COMPOSE_RESULT: ${{ needs.compose-config.result }}
+        run: |
+          check_result() {
+            local job_name="$1" selected="$2" result="$3"
+            printf '%s: selected=%s result=%s\n' "$job_name" "$selected" "$result"
+            case "$selected:$result" in
+              true:success|false:skipped) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+
+          failed=0
+          printf 'Changed paths: reason=%s result=%s\n' "$REASON" "$SCOPE_RESULT"
+          [[ "$SCOPE_RESULT" == success ]] || failed=1
+          check_result frontend "$FRONTEND_SELECTED" "$FRONTEND_RESULT" || failed=1
+          check_result build-test "$BACKEND_SELECTED" "$BACKEND_RESULT" || failed=1
+          check_result compose-config "$COMPOSE_SELECTED" "$COMPOSE_RESULT" || failed=1
+          exit "$failed"
+
   observability-smoke:
     name: Isolated observability and independent operations alerts
+    if: github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'observability'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
@@ -100,6 +190,7 @@ jobs:
 
   operations-smoke:
     name: Isolated operational recovery API
+    if: github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'operations'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -153,6 +244,7 @@ jobs:
 
   notification-smoke:
     name: Isolated notification product and recovery
+    if: github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'notification'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -208,6 +300,11 @@ jobs:
 
   build-test:
     name: Build and test
+    needs: change-scope
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'none' && inputs.system_suite == 'none') ||
+      (needs.change-scope.result == 'success' && needs.change-scope.outputs.backend == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -265,6 +362,7 @@ jobs:
 
   saga-smoke:
     name: Isolated Saga product flows
+    if: github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'saga'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -318,6 +416,7 @@ jobs:
 
   compose-smoke:
     name: Images and Compose smoke test
+    if: github.event_name == 'workflow_dispatch' && inputs.integration_suite == 'compose'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
