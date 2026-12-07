@@ -335,6 +335,12 @@ PR #23이 이미 README의 구성도·일반 기동·결제 흐름 재현을 최
 1. **한 장짜리 전체 구조도는 읽을 수 없었다.** 20여 개 노드·40여 개 화살표를 한 그림에 넣은 첫 생성본은 4,500px 폭에서도 선이 엉켰다. 업무 실행·설정/발견·관측의 세 장으로 나눴다.
 2. **mermaid-cli 기본 출력은 HTML 라벨이다.** `flowchart.htmlLabels:false`만으로는 ER 라벨이 여전히 `foreignObject`였고 전역 `htmlLabels:false`가 필요했다. 재생성 안내의 설정에 반영했다.
 
+<a id="session-c-remote"></a>
+
+### 원격 확인
+
+[PR #26](https://github.com/y0y00700/group-purchase/pull/26) 커밋 `40b186d`의 [CI 47665854415](https://github.com/y0y00700/group-purchase/actions/runs/47665854415)는 사용자 요청으로 완료까지 확인했다(2026-12-07 KST). 기존 6개 job 모두 성공, 수동 `Manual full system verification`은 skipped(정상), 소요 약 32분. 이후 #25는 `56d61ba`, #26은 `0052afa`로 main에 병합됐다. main `56d61ba`의 [CI 47665798257](https://github.com/y0y00700/group-purchase/actions/runs/47665798257)는 2개 job이 실패했고(상세는 [인계](../handoff.md)), 문서만 바뀐 같은 코드가 `40b186d`에서 통과해 간헐 실패로 보지만 재실행 확인은 하지 않았다. GitHub 웹의 SVG 표시는 아직 확인하지 않았다.
+
 <a id="session-c-user-test"></a>
 
 ### 사용자 직접 테스트
@@ -372,7 +378,7 @@ PR #23이 이미 README의 구성도·일반 기동·결제 흐름 재현을 최
 | 모든 SVG 열람·링크/앵커·원본/출력 연결 점검 | 충족 — 16개 열람, 링크 오류 0 |
 | 결과·직접 테스트·한계·학습 문서·인계 갱신 | 충족 — 이 문서 각 세션 절, 로컬 학습 문서, [인계](../handoff.md) |
 
-**021 로컬 구현·검증 완료(21/21).** 원격 상태는 확인 시점·SHA를 붙여 따로 적는다: PR #22 head `21d33c8` CI 성공(확인), PR #25·C 브랜치 CI는 이 세션에서 완료를 확인하지 않았다. 수동 Actions `system-verification`과 Ruleset 적용은 미확인이다. 외부 배포·실서비스 운영 완료를 뜻하지 않는다.
+**021 로컬 구현·검증 완료(21/21).** 원격 상태는 확인 시점·SHA를 붙여 따로 적는다: PR #22 head `21d33c8` CI 성공, PR #26 커밋 `40b186d` CI 6개 job 성공, #25·#26 main 병합 완료([원격 확인](#session-c-remote)). main `56d61ba` CI의 간헐 실패 2건은 재실행으로 확인하지 않았다. 수동 Actions `system-verification`과 Ruleset 적용은 미확인이다. 외부 배포·실서비스 운영 완료를 뜻하지 않는다.
 
 남은 한계(제품 범위): 대규모 회차 개시의 Gateway 5초/504([합의 한계](020-full-system-verification.md#finding-round-open-504)), 단일 호스트·단일 Kafka·PG/알림 대역.
 
@@ -380,6 +386,6 @@ PR #23이 이미 README의 구성도·일반 기동·결제 흐름 재현을 최
 
 ### 다음 작업
 
-- **022 구매자·판매자 화면:** [022 계획 실행 요약](plan/022-frontend.md#execution-summary)과 [기술 선택](../decisions/frontend-stack.md)을 읽고 새 구현 채팅에서 착수한다. 착수 때 #25·이번 C 브랜치의 병합 여부와 main/head CI를 먼저 확인한다.
+- **022 구매자·판매자 화면:** [022 계획 실행 요약](plan/022-frontend.md#execution-summary)과 [기술 선택](../decisions/frontend-stack.md)을 읽고 새 구현 채팅에서 착수한다. #25·#26은 병합됐으므로 착수 때 main 최신 CI와 [원격 확인](#session-c-remote)의 main 실패 2건 재발 여부를 먼저 확인한다.
 
 [021 계획](plan/021-ci-and-reproducibility.md) · [구현 목록](README.md) · [짧은 인계](../handoff.md)
