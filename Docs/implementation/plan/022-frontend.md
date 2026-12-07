@@ -1,13 +1,13 @@
 # 022. 구매자·판매자 화면(Frontend) 계획
 
-작성일 2026-12-06 KST · 상태 **진행 합의: 핵심 흐름·React+Vite·[확정 사항](#open-questions)(021 B/C 이후 착수, 포트 8070, E2E 로컬 전용, 직접 작성 제외) 합의, 구현 미착수**.
+작성일 2026-12-06 KST · 상태 **로컬 구현·검증 완료. [A](../022-frontend.md#session-a)·[B](../022-frontend.md#session-b)·[C](../022-frontend.md#session-c)**.
 
 <a id="execution-summary"></a>
 
 ## 실행 요약
 
 - 목표: 지금까지 API로만 확인하던 공동구매 핵심 흐름을 브라우저에서 구매자·판매자가 직접 수행하고 결과를 확인할 수 있게 한다.
-- 출발점: 001~020 로컬 구현·검증 완료, 021은 A(CI) 완료·B/C 미착수([인계](../../handoff.md)). 화면은 [R-06](../../decisions/design-review.md)에서 후속 대안으로 남겨 둔 "사용자 화면"을 구현하는 단계다.
+- 출발점: 001~021 로컬 구현·검증 완료([인계](../../handoff.md)). 화면은 [R-06](../../decisions/design-review.md)에서 후속 대안으로 남겨 둔 "사용자 화면"을 구현하는 단계다.
 - 2026-12-06 사용자 합의: **범위는 구매자·판매자 핵심 흐름**, **스택은 React + Vite + TypeScript SPA**. 선택 근거·대안 비교는 [프론트엔드 기술 선택](../../decisions/frontend-stack.md)이 소유한다.
 - 포함: 공개 목록·상세, 로그인·로그아웃·현재 회원, 판매자 등록·수정·게시·내 목록/상세, 구매자 참여·내 참여·결제 전 취소·결제 요청·결제 결과 확인.
 - 제외: 운영 복구 화면(OPERATOR), 회원가입·회원 관리 API, 백엔드 업무 규칙·API 계약 변경, 실제 PG 결제창, 외부 배포·도메인·HTTPS, 디자인 시스템 구축.
@@ -15,7 +15,7 @@
 - 추천: **같은 출처(same-origin)**로 제공한다. 개발은 Vite dev server proxy `/api → localhost:8000`, Compose는 nginx `web` 컨테이너가 정적 파일과 `/api → api-gateway:8000` 역방향 프록시를 맡는다. Gateway에 CORS를 추가하지 않는다.
 - 기존 계약 유지: 세션 쿠키 `GP_SESSION`(HttpOnly·SameSite=Lax), `GET /api/auth/csrf`의 토큰을 변경 요청의 `X-CSRF-TOKEN`으로 전달, 변경 API의 `Idempotency-Key`, Gateway의 역할 검사. 화면의 역할 분기는 사용성용이며 권한 판단을 대신하지 않는다.
 - 데모 계정: 회원가입 API가 없으므로 기존 [member-tool](../../../scripts/member-tool.py)로 로컬 구매자·판매자 계정을 만든다. 업무 DB에 고정 비밀번호 seed migration을 넣지 않는다.
-- 결제는 비동기다. 결제 요청 접수 후 `GET /api/payment-attempts/mine/{id}`를 최종 상태까지 주기 조회하고, 기본 Compose의 Kafka 소비 비활성 상태에서는 "처리 대기"로 남는다는 점을 화면·문서에 표시한다.
+- 결제는 비동기다. 결제 요청 접수 후 `GET /api/payment-attempts/mine/{id}`를 최종 상태까지 주기 조회한다. 기본 Compose에서는 결제 회차가 열리지 않는다. 결제 처리 대기는 공동구매 결과 소비자만 켠 환경에서 확인한다.
 - 직접 작성: **제외**(2026-12-06 사용자 결정). AI가 활성 구현·검증을 완료하고, 핵심 모듈 6개(API 클라이언트·멱등성 키·인증 상태·역할 가드·결제 상태 조회·오류 해석)는 Vitest로 검증한다.
 - 착수 시점: 021 B/C 마무리 후.
 - 추천 세션: A(기반·인증·공개 조회·nginx·CI) → B(구매자 흐름) → C(판매자 흐름·E2E·최종 정리). 결과는 하나의 022 결과 문서에 누적한다.
@@ -33,7 +33,7 @@
 | [Gateway 인증 검증](../../../scripts/check-gateway-auth.py)은 로그인 시 세션 ID가 교체됨을 확인 | 로그인·로그아웃 뒤 CSRF 토큰을 다시 발급받는다. 이전 토큰 재사용을 정상 흐름으로 두지 않는다 |
 | 회원 서비스 외부 API는 csrf·login·logout·me뿐 | 회원가입 화면 없음. 데모 계정은 [member-tool](../../../scripts/member-tool.py)로 준비 |
 | 공동구매 변경 API는 `Idempotency-Key` 1개를 요구([설계](../../design/architecture.md)) | 사용자 동작 1회에 키 1개를 만들고, 같은 동작의 재전송에는 같은 키를 재사용 |
-| 결제는 Outbox·Kafka·결제 서비스·PG Mock을 거쳐 결과가 반영되고, 일반 기동은 소비 비활성([README](../../../README.md)) | 결과 화면은 주기 조회로 설계한다. 실제 승인까지 보려면 소비를 켠 검증 환경이 필요 |
+| 결제는 Outbox·Kafka·결제 서비스·PG Mock을 거쳐 결과가 반영된다. 결제 회차 개시에도 [공동구매 소비 활성 설정](../../../services/group-purchase-service/src/main/java/com/example/grouppurchase/saga/infrastructure/JdbcSaga.java)이 필요하다 | 접수와 대기 검증은 공동구매 결과 소비자를 켜고, 실제 승인·거절은 결제 명령 소비자까지 켠다 |
 | 대규모 회차 개시의 Gateway 5초/504는 [합의된 한계](../020-full-system-verification.md#finding-round-open-504) | 504를 "실패 확정"으로 표시하지 않고 상태 재조회를 안내 |
 | [Compose](../../../compose.yml)는 호스트 3000·5432·8000·8080~8085·8090(운영 알림 수신기)·8761·8888·9090·9092·9093·55433을 사용 | `web`은 비어 있는 `127.0.0.1:${WEB_PORT:-8070}:80`, Vite dev는 5173. 020 전용 overlay는 모든 공개 포트를 2xxxx로 바꾸므로 `web`도 `20070`으로 재지정해야 한다 |
 
@@ -73,8 +73,8 @@ flowchart LR
 
 - 브라우저 입장에서 화면과 `/api`가 같은 출처이므로 CORS·`credentials: 'include'`·쿠키 `SameSite=None; Secure` 변경이 필요 없다. Gateway·회원 서비스의 인증 경계 코드는 바꾸지 않는다.
 - nginx는 `/api/`만 Gateway로 넘기고 그 외 경로는 `index.html`로 되돌려(SPA fallback) 새로고침해도 화면 경로가 유지되게 한다. `Host`·`X-Forwarded-*` 외 신원 헤더를 추가하지 않는다. Gateway가 외부 신원 헤더를 제거하는 기존 동작을 그대로 받는다.
-- `/actuator`, `/internal`, `/api/operations/**`는 nginx에서도 Gateway로 전달될 수 있지만 Gateway 정책으로 거절된다. 화면에는 노출하지 않는다.
-- `web` 이미지는 Node로 빌드 후 nginx 정적 이미지로 복사하는 multi-stage Dockerfile이다. 기존 서비스 healthy 이후 기동하도록 `depends_on: api-gateway (service_healthy)`를 둔다.
+- nginx에서 `/actuator`와 `/internal`은 404로 응답한다. `/api/operations/**`를 호출할 경우 Gateway가 기존 권한 정책을 적용한다.
+- `web` 이미지는 Node로 빌드 후 nginx 정적 이미지로 복사하는 multi-stage Dockerfile이다. `web` 프로필로 활성화해 백엔드만 검증하는 기본 Compose에 프런트 빌드를 추가하지 않는다. 기존 서비스 healthy 이후 기동하도록 `depends_on: api-gateway (service_healthy)`를 둔다.
 - 대안인 "Gateway가 정적 파일까지 제공"은 Spring Cloud Gateway에 정적 자원 책임을 섞고, "다른 출처 + CORS"는 008 인증 경계를 다시 검토해야 하므로 택하지 않는다. 비교는 [기술 선택 문서](../../decisions/frontend-stack.md#serving)에 둔다.
 
 <a id="client-design"></a>
@@ -102,7 +102,7 @@ flowchart LR
 ### 결제 결과 조회
 
 - 결제 요청 응답의 시도 ID로 상세 화면에 이동해 2초 간격으로 조회하고, 최종 상태가 되면 중지한다. 탭이 숨겨지면 조회를 멈추고 다시 보이면 즉시 1회 조회한다.
-- 일정 시간(예: 60초) 안에 최종 상태가 아니면 "처리 중, 나중에 다시 확인" 상태와 수동 새로고침을 표시한다. 기본 Compose의 소비 비활성으로 인한 대기를 실패로 표시하지 않는다.
+- 60초 안에 최종 상태가 아니면 처리 중 안내와 수동 새로고침을 표시한다. 결제 명령 소비가 꺼진 환경도 접수한 시도는 처리 대기로 표시한다.
 - 간격·상한은 화면 사용성 값이며 백엔드 기한·Outbox 설정(`10000ms/50`)을 바꾸지 않는다.
 
 <a id="guided-coding"></a>
@@ -130,7 +130,7 @@ flowchart LR
 |---|---|
 | A / 기반 | `frontend/`(package.json·lockfile·vite/ts/eslint 설정·`src/` 앱 골격·API 클라이언트·인증·공개 목록/상세), `frontend/Dockerfile`, `frontend/nginx.conf`, `compose.yml`의 `web` 서비스와 `infrastructure/verification/compose-020.yml`의 `web` 포트 재지정, `.github/workflows/ci.yml`에 `frontend` job, 필요 시 `scripts/`의 데모 계정 준비 안내. `.gitignore`는 기존 `**/node_modules/` 유지, `frontend/dist/` 추가 |
 | B / 구매자 | 참여·내 참여·취소·결제 요청·결제 결과 화면, 결제 상태 조회·오류 해석 모듈 |
-| C / 판매자·정리 | 등록·수정·게시·내 목록/상세, Playwright E2E(로컬·선택 실행), README 실행 안내, 022 결과 문서·학습 문서·로드맵·인계 |
+| C / 판매자·정리 | 등록·수정·게시·내 목록/상세, Playwright E2E(로컬·선택 실행), README 실행 안내, CI의 프런트 검사 안내, 022 결과 문서·학습 문서·로드맵·인계 |
 | 완료 시 | 로컬 `Docs/explanations/frontend-spa.md`에 화면 구성·같은 출처 프록시·CSRF/멱등성 처리·결제 조회의 실제 적용 예시 |
 
 백엔드 Java 코드·Gateway 라우트·DB migration은 변경 예정이 없다. 구현 중 필요해지면(예: 목록 응답에 화면 필수 필드 부재) 근거와 대안을 먼저 알리고 해당 부분을 보류한다.
@@ -143,17 +143,17 @@ flowchart LR
 |---|---|
 | 정적·단위 | `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` 성공. 핵심 6개는 정상·주요 실패를 구분하는 테스트만 둔다 |
 | 개발 서버 | Vite dev + 기존 Compose Gateway로 로그인·공개 조회·CSRF 재발급 확인 |
-| Compose | `docker compose up --build -d --wait`에서 `web` healthy, `localhost:8070` 새로고침 시 SPA fallback, `/api/group-purchases/ping` 프록시 확인 |
+| Compose | `docker compose --profile web up --build -d --wait`에서 `web` healthy, `localhost:8070` 새로고침 시 SPA fallback, `/api/group-purchases/ping` 프록시 확인 |
 | 권한·보안 | 미로그인 보호 화면, 구매자로 판매자 화면, CSRF 누락·만료, 같은 키 재전송(동일 결과)과 다른 내용(409) 표시. 브라우저 저장소에 토큰·비밀번호 미저장 |
-| 결제 | 기본 Compose: 접수 후 "처리 대기" 표시. 소비 활성 검증 환경: 승인/거절 최종 상태 도달 후 조회 중지. 어느 환경에서 확인했는지 구분 기록 |
+| 결제 | 기본 Compose에서 결제 회차 미개시와 요청 버튼 제한 확인. 공동구매 결과 소비자만 활성화한 경우 접수 후 처리 대기 확인. 두 소비자 활성화 후 승인·거절 도달과 조회 중지 확인 |
 | E2E | Playwright로 판매자 등록→게시, 구매자 참여→결제 요청 1회 시나리오. CI에 넣지 않고 로컬 실행으로 기록 |
 | CI | 기존 6개 job 이름·동작 유지, `frontend` job 추가. push 후 완료 대기·반복 조회 없이 당시 상태만 안내 |
 
-- [ ] 화면 범위 표의 기능이 Compose `web`에서 데모 계정으로 동작한다.
-- [ ] 같은 출처 프록시로 동작하며 Gateway·회원 서비스 인증 설정을 바꾸지 않았다.
-- [ ] CSRF 재발급·1회 재시도, 멱등성 키 재사용, 401/403/409/504 표시를 확인했다.
-- [ ] 핵심 모듈 6개의 단위 테스트가 정상·주요 실패를 구분해 통과한다.
-- [ ] 결과 문서에 실제 변경·검증(새 실행/미검증 구분)·사용자 직접 테스트·로그인/결제 요청의 HTTP 요청 흐름 Mermaid를 기록하고 학습 문서·인계를 갱신했다.
+- [x] 화면 범위 표의 기능이 Compose `web`에서 데모 계정으로 동작한다.
+- [x] 같은 출처 프록시와 기존 Gateway·회원 인증 경계에서 동작한다.
+- [x] CSRF 재발급·1회 재시도, 멱등성 키 재사용, 401/403/409/504 표시를 확인했다.
+- [x] 핵심 모듈 6개의 단위 테스트가 정상·주요 실패를 구분해 통과한다.
+- [x] 결과 문서에 실제 변경·검증·사용자 직접 테스트·HTTP 요청 흐름을 기록하고 학습 문서·인계를 갱신했다.
 
 <a id="open-questions"></a>
 
@@ -168,8 +168,8 @@ flowchart LR
 
 <a id="next-session"></a>
 
-## 구현 채팅 인계 문구
+## 구현 결과와 인계
 
-> `group-purchase`의 `AGENTS.md`, `Docs/handoff.md`, `Docs/implementation/plan/022-frontend.md` 실행 요약을 읽고, 확정된 022 A(기반·인증·공개 조회·nginx·CI) 범위를 구현·필수 검증·결과 기록까지 진행해줘. 최신 main/PR/head CI와 브랜치 기준을 먼저 확인해줘. 백엔드 인증·라우트·업무 코드는 바꾸지 말고 같은 출처 프록시로 연결해줘. 022는 사용자 직접 작성을 제외하므로 참고 주석·LEARN 표식 없이 활성 구현으로 완료해줘. push/PR 후 CI 완료 대기·반복 조회는 하지 말아줘.
+실제 변경과 검증 근거는 [022 결과](../022-frontend.md#session-c)에, 커밋과 원격 검증 상태는 [짧은 인계](../../handoff.md)에 기록한다.
 
 [구현 목록](../README.md) · [전체 로드맵](roadmap.md) · [프론트엔드 기술 선택](../../decisions/frontend-stack.md) · [짧은 인계](../../handoff.md)

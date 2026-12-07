@@ -1,6 +1,6 @@
 # CI 검사 안내
 
-기준 2026-12-06 KST · [CI 정의](../.github/workflows/ci.yml) · 설계와 변경 근거는 [021 계획](implementation/plan/021-ci-and-reproducibility.md#ci-design)과 [021 결과](implementation/021-ci-and-reproducibility.md#session-a)가 소유한다.
+기준 2026-12-07 KST · [CI 정의](../.github/workflows/ci.yml) · 적용 근거는 [021 CI 결과](implementation/021-ci-and-reproducibility.md#session-a)와 [022 화면 결과](implementation/022-frontend.md#session-c)에 있다.
 
 이 문서는 GitHub Actions의 각 job이 무엇을 검사하는지, 실패했을 때 어디를 보는지, 로컬에서 어떤 명령으로 같은 검사를 재현하는지 안내한다. 최초 기동·업무 재현 절차는 [실행·재현 안내](runbook.md)를 따른다. 각 job이 띄우는 Compose 구성과 검사 대상 흐름의 그림은 [로컬 Compose 인프라](artifacts/infrastructure/local-compose.md), [시스템 구조](artifacts/sa/system-architecture.md), [대표 요청·복구 시퀀스](artifacts/sa/request-and-recovery-flows.md)에 있다.
 
@@ -10,11 +10,11 @@
 
 | 이벤트 | 실행되는 job |
 |---|---|
-| `main` 대상 pull request | 자동 job 6개 |
-| `main` push(병합 포함) | 자동 job 6개 |
-| 수동 실행(`workflow_dispatch`) | 자동 job 6개 + `system_suite`가 `functional`/`recovery`이면 `system-verification` |
+| `main` 대상 pull request | 자동 job 7개 |
+| `main` push(병합 포함) | 자동 job 7개 |
+| 수동 실행(`workflow_dispatch`) | 자동 job 7개 + `system_suite`가 `functional`/`recovery`이면 `system-verification` |
 
-권한은 `contents: read`뿐이다. 각 job은 독립 runner에서 job 전용 secret을 만들고(`scripts/prepare-ci-secrets.py`), 자체 Compose 프로젝트로 기동한 뒤 볼륨을 보존하는 `down`으로 끝낸다. job끼리 컨테이너·DB를 공유하지 않는다.
+권한은 `contents: read`뿐이다. 각 job은 독립 runner에서 실행한다. Compose를 기동하는 job은 전용 secret과 프로젝트를 사용하고, 종료 시 볼륨을 보존한다. 컨테이너와 DB는 해당 job에서만 사용한다.
 
 <a id="jobs"></a>
 
@@ -22,6 +22,7 @@
 
 | job ID · 표시 이름 | 검사 내용 | Compose 프로젝트 · 추가 overlay | 제한 시간 | 참고 소요\* |
 |---|---|---|---|---|
+| `frontend` · Frontend checks | `.nvmrc`의 Node.js로 `npm ci`, ESLint, TypeScript, Vitest, Vite 빌드 | 없음 | 10분 | 원격은 022 PR Checks 참조 |
 | `build-test` · Build and test | CI Python 회귀(`test_ci_*.py`), 020 대사 회귀(`test_system_verification.py`), Gradle `build`(전체 단위·통합 테스트, 알림 수신기 포함) | 없음 | 25분 | 9분 20초 |
 | `compose-smoke` · Images and Compose smoke test | 기본·020 Compose 정의 유효성, 10개 서비스 기동, Kafka 계약·Outbox·Inbox/DLT·PG Mock·결제 처리기·DB 경계·적용 설정·Eureka·Gateway 라우팅·회원 인증·Gateway 호출자 신뢰·API 관측 | `group-purchase-015` · pg-mock | 20분 | 9분 48초 |
 | `saga-smoke` · Isolated Saga product flows | 016 Saga 정상·취소·기한·복구와 실제 EOF | `group-purchase-016` · pg-mock | 30분 | 17분 5초 |
@@ -42,7 +43,7 @@ Actions → CI → Run workflow에서 `system_suite`를 고른다. 병합 전 �
 
 | 선택 | 실행 범위 | 판정 |
 |---|---|---|
-| `none`(기본) | 자동 6개 job만. `system-verification`은 skipped | — |
+| `none`(기본) | 자동 7개 job만. `system-verification`은 skipped | — |
 | `functional` | `prepare --build → activate → functional`. 020 A 기능 시나리오 5개·보안·결과 재전달, 30초 이상 간격의 안정 대사 2회, 손상 사본 8종 거부 | A 성공만 표시. B1~B12·C는 `notRun` |
 | `recovery` | functional 뒤 `faults --scenario B1`, `B5`, `B9`, 최종 `reconcile` | A와 B1/B5/B9만 성공 표시. 나머지 B·C는 `notRun` |
 
@@ -52,7 +53,7 @@ B1~B12 전체와 k6 부하(C)는 매 PR 검사가 아니라 [020 장기 재현 �
 
 ## 증거 artifact
 
-각 job은 끝에 다음 순서로 실행되며, 앞 단계가 실패해도 뒤 단계가 실행된다(`always()`).
+아래 표의 job은 종료 시 증거를 수집하며, 앞 단계가 실패해도 수집 단계가 실행된다(`always()`). `frontend`의 결과는 해당 job 로그에서 확인한다.
 
 1. 진단 저장(실패 시): `docker compose ps -a`, 최근 로그.
 2. 정리: 볼륨을 보존하는 `down` 또는 020 `stop`.
@@ -110,6 +111,23 @@ $index.files | ForEach-Object {
 
 저장소 루트의 PowerShell 기준이다. 전제는 Docker Desktop(Linux 엔진), JDK 21의 `JAVA_HOME`, Python 3.12 이상, `.\scripts\prepare-local-secrets.ps1`로 만든 `secrets/`다. 로컬 Gradle은 `ci-gradle.py`(Linux용 `bash gradlew` 호출) 대신 `.\gradlew.bat`을 직접 쓴다.
 
+**frontend**는 [`.nvmrc`](../frontend/.nvmrc)의 Node.js를 사용한다.
+
+```powershell
+Push-Location frontend
+try {
+    npm.cmd ci
+    npm.cmd run lint
+    npm.cmd run typecheck
+    npm.cmd run test
+    npm.cmd run build
+} finally {
+    Pop-Location
+}
+```
+
+Playwright는 로컬에서 실행한다. Docker와 데모 계정 준비는 [022 화면 직접 테스트](implementation/022-frontend.md#seller-manual-test)를 따른다.
+
 **build-test** — Docker 불필요(Gradle 통합 테스트의 Testcontainers는 Docker 필요)
 
 ```powershell
@@ -150,7 +168,8 @@ Remove-Item Env:COMPOSE_PROJECT_NAME, Env:COMPOSE_FILE
 
 | 항목 | 상태(확인 시점) |
 |---|---|
-| 자동 6개 job | PR #22 head `21d33c8` [47223044526](https://github.com/y0y00700/group-purchase/actions/runs/47223044526) 전부 성공, artifact 6개 해시 대조 일치(2026-12-04). main 병합 커밋 `c290bb3` [47260424937](https://github.com/y0y00700/group-purchase/actions/runs/47260424937) 성공(2026-12-06 조회) |
+| 021 당시 자동 6개 job | PR #22 head `21d33c8` [47223044526](https://github.com/y0y00700/group-purchase/actions/runs/47223044526) 전부 성공, artifact 6개 해시 대조 일치(2026-12-04). main 병합 커밋 `c290bb3` [47260424937](https://github.com/y0y00700/group-purchase/actions/runs/47260424937) 성공(2026-12-06 조회) |
+| 022 `frontend` | 로컬에서 동일한 npm 명령이 모두 통과했다. 착수 시점 원격 근거는 [022 결과](implementation/022-frontend.md#session-c), 최신 PR 상태는 [인계](handoff.md) 참조 |
 | 수동 `system-verification` 원격 실행 | **미검증.** 로컬 대응 실행(functional·recovery 새 run 각 1회 PASS)만 확인 |
 | Ruleset·required check | 확인·변경하지 않음 |
 | actionlint 등 공식 workflow 정적 분석 | 미실행. YAML 구조 검사와 `bash -n`으로 대신함 |

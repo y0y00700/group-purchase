@@ -93,6 +93,16 @@ docker compose logs --tail=100 api-gateway group-purchase-service
 docker compose down
 ```
 
+## 브라우저에서 공동구매 사용하기
+
+로컬 secret을 준비한 뒤 저장소 루트에서 화면 프로필을 실행하고 [공동구매 화면](http://127.0.0.1:8070/)을 엽니다.
+
+```powershell
+docker compose --profile web up --build -d --wait --wait-timeout 240 web member-service group-purchase-service
+```
+
+판매자는 **내 공동구매**에서 초안을 등록·수정·게시하고, 구매자는 공개 상품에서 참여한 뒤 **내 참여**에서 상태를 확인할 수 있습니다. 기본 Compose에서는 결제 회차가 열리지 않습니다. 데모 계정 준비, 수동 확인, Kafka와 PG Mock을 쓰는 로컬 Playwright 실행은 [022 화면 직접 테스트](Docs/implementation/022-frontend.md#seller-manual-test)를 따릅니다.
+
 ## 결제 흐름 재현하기
 
 JDK 21을 `JAVA_HOME`에 지정하고 Docker와 로컬 secret을 준비합니다. 검증기는 전용 Compose 프로젝트와 새 원장을 만들고, Kafka 토픽을 확인한 뒤 소비를 활성화합니다. 검증용 Gateway는 `localhost:20000`입니다. 검증 실행끼리는 포트를 공유하므로 한 번에 하나씩 실행합니다. [검증용 포트 구성](infrastructure/verification/compose-020.yml)

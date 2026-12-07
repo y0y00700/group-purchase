@@ -31,6 +31,8 @@ services:
     ports: !override ["127.0.0.1:20090:8090"]
   api-gateway:
     ports: !override ["127.0.0.1:20000:8000", "127.0.0.1:20900:9000"]
+  web:
+    ports: !override ["127.0.0.1:20070:80"]
   kafka:
     ports: !override ["127.0.0.1:20092:9092"]
     environment:

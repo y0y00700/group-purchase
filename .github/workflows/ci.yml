@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       system_suite:
-        description: 'Extra manual job: none = six jobs only, functional = 020 A + stable reconciliation, recovery = A + B1/B5/B9 + final reconciliation'
+        description: 'Extra manual job: none = default jobs only, functional = 020 A + stable reconciliation, recovery = A + B1/B5/B9 + final reconciliation'
         type: choice
         options: [none, functional, recovery]
         default: none
@@ -18,6 +18,26 @@ permissions:
   contents: read
 
 jobs:
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+
   observability-smoke:
     name: Isolated observability and independent operations alerts
     runs-on: ubuntu-latest
